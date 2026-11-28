@@ -19,7 +19,7 @@ namespace SpomkyLabs\PwaBundle\Dto;
 class_alias(ResourceCache::class, 'SpomkyLabs\\PwaBundle\\Dto\\PageCache');
 
 trigger_deprecation(
-    'spomky-labs/phpwa',
+    'spomky-labs/pwa-bundle',
     '1.2.0',
     'The "%s" class is deprecated and will be removed in 2.0.0. Use "%s" instead.',
     'SpomkyLabs\\PwaBundle\\Dto\\PageCache',
