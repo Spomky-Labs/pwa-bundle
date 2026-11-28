@@ -9,7 +9,9 @@ return static function (DefinitionConfigurator $definition): void {
         ->children()
         ->scalarNode('logger')
         ->defaultNull()
-        ->info('The logger service the bundle logs to. If not set, the bundle does not log.')
+        ->info(
+            'The logger service the bundle logs to. If not set, the bundle logs to the default logger of the application, on the "pwa" channel when MonologBundle is installed.'
+        )
         ->end()
         ->end();
 };
