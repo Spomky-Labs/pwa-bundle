@@ -18,6 +18,7 @@ use SpomkyLabs\PwaBundle\ImageProcessor\ImagickImageProcessor;
 use function sprintf;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
@@ -49,7 +50,11 @@ final class SpomkyLabsPwaBundle extends AbstractBundle
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new PreloadUrlCompilerPass());
-        $container->addCompilerPass(new LoggerCompilerPass());
+        $container->addCompilerPass(
+            new LoggerCompilerPass(),
+            PassConfig::TYPE_BEFORE_OPTIMIZATION,
+            LoggerCompilerPass::PRIORITY
+        );
     }
 
     /**
