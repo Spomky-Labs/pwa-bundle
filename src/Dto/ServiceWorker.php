@@ -22,10 +22,14 @@ final class ServiceWorker
     #[SerializedName('skip_waiting')]
     public bool $skipWaiting = false;
 
+    #[SerializedName('offline_fallback')]
+    public OfflineFallback $offlineFallback;
+
     public Workbox $workbox;
 
     public function __construct()
     {
+        $this->offlineFallback = new OfflineFallback();
         $this->workbox = new Workbox();
     }
 }

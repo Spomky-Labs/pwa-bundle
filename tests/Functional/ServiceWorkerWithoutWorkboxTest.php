@@ -21,9 +21,10 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
  * when it is evaluated, and is never installed.
  *
  * The "workbox_disabled" environment of the test application turns Workbox off and every rule that has
- * something to write on.
+ * something to write on, the offline fallbacks included.
  *
  * @see https://github.com/Spomky-Labs/pwa-bundle/issues/496
+ * @see https://github.com/Spomky-Labs/pwa-bundle/issues/497
  *
  * @internal
  */
@@ -71,6 +72,36 @@ final class ServiceWorkerWithoutWorkboxTest extends KernelTestCase
         );
     }
 
+    /**
+     * The offline fallbacks come first, then the skip waiting listeners: several "install" listeners are fine, and
+     * the fetch listener of the offline fallbacks only answers the requests it has a fallback for.
+     */
+    #[Test]
+    public function theOfflineFallbacksAreServedWithPlainListeners(): void
+    {
+        // Given
+        self::bootKernel([
+            'environment' => 'workbox_disabled',
+        ]);
+
+        // When
+        $serviceWorker = $this->compileServiceWorker();
+
+        // Then
+        static::assertStringStartsWith("self.addEventListener('install', (event) => {\n", $serviceWorker);
+        static::assertStringContainsString(
+            'event.waitUntil(caches.open("offline").then(cache =>',
+            $serviceWorker
+        );
+        static::assertStringContainsString("self.addEventListener('fetch', (event) => {\n", $serviceWorker);
+        static::assertSame(1, substr_count($serviceWorker, "self.addEventListener('fetch'"));
+        static::assertSame(1, substr_count($serviceWorker, 'event.respondWith('));
+        static::assertLessThan(
+            strpos($serviceWorker, 'self.skipWaiting()'),
+            strpos($serviceWorker, "self.addEventListener('fetch'")
+        );
+    }
+
     private function compileServiceWorker(): string
     {
         $builder = self::getContainer()->get(ServiceWorkerBuilder::class);
@@ -82,6 +113,11 @@ final class ServiceWorkerWithoutWorkboxTest extends KernelTestCase
         static::assertTrue($configuration->workbox->navigationPreload);
         static::assertTrue($configuration->workbox->backgroundFetch?->enabled);
         static::assertNotSame([], $configuration->workbox->backgroundSync);
+        static::assertNotNull($configuration->offlineFallback->pageFallback);
+        static::assertCount(2, $configuration->offlineFallback->pages);
+        static::assertNotNull($configuration->offlineFallback->imageFallback);
+        static::assertNotNull($configuration->offlineFallback->fontFallback);
+        static::assertNotNull($configuration->offlineFallback->version);
 
         $compiler = self::getContainer()->get(ServiceWorkerCompiler::class);
         static::assertInstanceOf(ServiceWorkerCompiler::class, $compiler);

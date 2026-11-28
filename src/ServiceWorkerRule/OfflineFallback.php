@@ -12,9 +12,10 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use SpomkyLabs\PwaBundle\Dto\OfflineFallback as OfflineFallbackConfiguration;
 use SpomkyLabs\PwaBundle\Dto\OfflineFallbackPage;
+use SpomkyLabs\PwaBundle\Dto\ServiceWorker;
 use SpomkyLabs\PwaBundle\Dto\Url;
-use SpomkyLabs\PwaBundle\Dto\Workbox;
 use SpomkyLabs\PwaBundle\Service\CanLogInterface;
 use SpomkyLabs\PwaBundle\Service\ScriptSection;
 use SpomkyLabs\PwaBundle\Service\ServiceWorkerBuilder;
@@ -23,6 +24,12 @@ use Symfony\Component\Serializer\Encoder\JsonEncode;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\SerializerInterface;
 
+/**
+ * Serves the offline fallbacks, with or without Workbox.
+ *
+ * With Workbox, the fallbacks are cached by an install task and served by the catch handler of the router. Without
+ * it, they are cached and served by plain "install" and "fetch" listeners, and no function of the bundle is called.
+ */
 final class OfflineFallback implements ServiceWorkerRuleInterface, CanLogInterface
 {
     private const DOCUMENT_FALLBACK = <<<'DOCUMENT_FALLBACK'
@@ -40,7 +47,31 @@ DOCUMENT_FALLBACK;
   }
 DOCUMENT_FALLBACK;
 
-    private readonly Workbox $workbox;
+    private const NAVIGATION_FALLBACK = <<<'NAVIGATION_FALLBACK'
+if (request.mode === 'navigate') {
+    fallback = fallbacks.pageFallback;
+  }
+NAVIGATION_FALLBACK;
+
+    private const MATCHING_NAVIGATION_FALLBACK = <<<'NAVIGATION_FALLBACK'
+if (request.mode === 'navigate') {
+    fallback = pageFallbacks.find(({ match }) => new RegExp(match).test(request.url))?.page ?? fallbacks.pageFallback;
+  }
+NAVIGATION_FALLBACK;
+
+    private const IMAGE_FALLBACK = <<<'IMAGE_FALLBACK'
+if (request.destination === 'image') {
+    fallback = fallbacks.imageFallback;
+  }
+IMAGE_FALLBACK;
+
+    private const FONT_FALLBACK = <<<'FONT_FALLBACK'
+if (request.destination === 'font') {
+    fallback = fallbacks.fontFallback;
+  }
+FONT_FALLBACK;
+
+    private readonly ServiceWorker $serviceWorker;
 
     private LoggerInterface $logger;
 
@@ -48,39 +79,92 @@ DOCUMENT_FALLBACK;
         ServiceWorkerBuilder $serviceWorkerBuilder,
         private readonly SerializerInterface $serializer,
     ) {
-        $this->workbox = $serviceWorkerBuilder->create()
-            ->workbox;
+        $this->serviceWorker = $serviceWorkerBuilder->create();
         $this->logger = new NullLogger();
     }
 
     public function process(bool $debug = false): string
     {
-        if ($this->workbox->enabled === false || ! isset($this->workbox->offlineFallback)) {
-            $this->logger->debug('Workbox is disabled or offline fallback is not set. The rule will not be applied.');
+        $offlineFallback = $this->serviceWorker->offlineFallback;
+        $options = [
+            'pageFallback' => $offlineFallback->pageFallback,
+            'imageFallback' => $offlineFallback->imageFallback,
+            'fontFallback' => $offlineFallback->fontFallback,
+        ];
+        $options = array_filter($options, static fn (mixed $v): bool => $v !== null);
+        $pages = array_values($offlineFallback->pages);
+        if ($options === [] && $pages === []) {
+            $this->logger->debug('No offline fallback is set. The rule will not be applied.');
             return '';
         }
 
-        $cacheName = $this->workbox->offlineFallback->cacheName ?? 'offline';
-        $options = [
-            'pageFallback' => $this->workbox->offlineFallback->pageFallback,
-            'imageFallback' => $this->workbox->offlineFallback->imageFallback,
-            'fontFallback' => $this->workbox->offlineFallback->fontFallback,
-        ];
-        $options = array_filter($options, static fn (mixed $v): bool => $v !== null);
-        $pages = $this->workbox->offlineFallback->pages;
-        if ($options === [] && $pages === []) {
-            return '';
-        }
-        $pageUrls = array_map(static fn (OfflineFallbackPage $page): Url => $page->page, array_values($pages));
+        $cacheName = $offlineFallback->cacheName ?? 'offline';
+        $pageUrls = array_map(static fn (OfflineFallbackPage $page): Url => $page->page, $pages);
         $urls = $this->urls([...array_values($options), ...$pageUrls], $debug);
         // With pages alone there is no default page, and an empty array would be written "[]", not "{}".
         $fallbacks = $options === []
             ? '{}'
             : $this->serializer->serialize($options, 'json', $this->serializerOptions($debug));
-        $version = $this->versionDeclaration();
-        [$pageFallbacks, $documentFallback] = $this->documentFallback($pages, $debug);
+        $version = $this->versionDeclaration($offlineFallback);
+        $pageFallbacks = $this->pageFallbacks($pages, $debug);
 
-        $offlineFallback = <<<OFFLINE_FALLBACK_STRATEGY
+        $section = ScriptSection::create('OFFLINE FALLBACK', $debug)
+            ->comment('The configuration is set to provide offline fallbacks');
+        if ($this->serviceWorker->workbox->enabled) {
+            $offlineFallbackScript = $this->workboxScript($cacheName, $urls, $fallbacks, $version, $pageFallbacks);
+        } else {
+            $section->comment(
+                'Workbox is disabled: the fallbacks are cached and served by plain listeners. The fetch listener only',
+                'answers the requests it has a fallback for, and leaves every other one to the listeners that follow.'
+            );
+            $offlineFallbackScript = $this->plainScript(
+                $offlineFallback,
+                $cacheName,
+                $urls,
+                $fallbacks,
+                $version,
+                $pageFallbacks
+            );
+        }
+        if ($pages !== []) {
+            $section->comment(
+                'A failed navigation is answered with the first page whose pattern matches its URL, or with the',
+                'default page when none matches. The patterns are JavaScript regular expressions.'
+            );
+        }
+        if ($version !== '') {
+            $section->comment(
+                'The fallbacks are cached when the worker installs, and browsers install a worker again only when its',
+                'script changes. The version is part of the script: changing it installs the worker again, which caches',
+                'the fallbacks again in the same cache.'
+            );
+        }
+        $declaration = $section
+            ->code($offlineFallbackScript)
+            ->render();
+
+        $this->logger->debug('Offline fallback rule added.', [
+            'declaration' => $declaration,
+        ]);
+
+        return $declaration;
+    }
+
+    public function setLogger(LoggerInterface $logger): void
+    {
+        $this->logger = $logger;
+    }
+
+    private function workboxScript(
+        string $cacheName,
+        string $urls,
+        string $fallbacks,
+        string $version,
+        string $pageFallbacks,
+    ): string {
+        $documentFallback = $pageFallbacks === '' ? self::DOCUMENT_FALLBACK : self::MATCHING_DOCUMENT_FALLBACK;
+
+        return <<<OFFLINE_FALLBACK_STRATEGY
 workbox.routing.setDefaultHandler(new workbox.strategies.NetworkOnly());
 registerInstallTask(() => {
 {$version}  return openCache(registerCacheName('{$cacheName}')).then(cache =>
@@ -104,36 +188,55 @@ workbox.routing.setCatchHandler(async ({ request }) => {
 });
 
 OFFLINE_FALLBACK_STRATEGY;
-
-        $section = ScriptSection::create('OFFLINE FALLBACK', $debug)
-            ->comment('The configuration is set to provide offline fallbacks');
-        if ($pages !== []) {
-            $section->comment(
-                'A failed navigation is answered with the first page whose pattern matches its URL, or with the',
-                'default page when none matches. The patterns are JavaScript regular expressions.'
-            );
-        }
-        if ($version !== '') {
-            $section->comment(
-                'The fallbacks are cached when the worker installs, and browsers install a worker again only when its',
-                'script changes. The version is part of the script: changing it installs the worker again, which caches',
-                'the fallbacks again in the same cache.'
-            );
-        }
-        $declaration = $section
-            ->code($offlineFallback)
-            ->render();
-
-        $this->logger->debug('Offline fallback rule added.', [
-            'declaration' => $declaration,
-        ]);
-
-        return $declaration;
     }
 
-    public function setLogger(LoggerInterface $logger): void
-    {
-        $this->logger = $logger;
+    /**
+     * Without Workbox, nothing declared by the bundle can be called: the fallbacks are cached by an "install"
+     * listener and served by a "fetch" listener. Everything is declared inside the listeners, so that nothing
+     * collides with the service worker source of the application, appended after the rules.
+     *
+     * The fetch listener only calls "respondWith()" for the requests it has a fallback for. "respondWith()" stops
+     * the propagation of the event: any other request reaches the fetch listeners of the application untouched.
+     */
+    private function plainScript(
+        OfflineFallbackConfiguration $offlineFallback,
+        string $cacheName,
+        string $urls,
+        string $fallbacks,
+        string $version,
+        string $pageFallbacks,
+    ): string {
+        $branches = [];
+        if ($offlineFallback->pageFallback !== null || $pageFallbacks !== '') {
+            $branches[] = $pageFallbacks === '' ? self::NAVIGATION_FALLBACK : self::MATCHING_NAVIGATION_FALLBACK;
+        }
+        if ($offlineFallback->imageFallback !== null) {
+            $branches[] = self::IMAGE_FALLBACK;
+        }
+        if ($offlineFallback->fontFallback !== null) {
+            $branches[] = self::FONT_FALLBACK;
+        }
+        $fallback = implode(' else ', $branches);
+        $cacheName = json_encode($cacheName, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return <<<OFFLINE_FALLBACK_LISTENERS
+self.addEventListener('install', (event) => {
+{$version}  event.waitUntil(caches.open({$cacheName}).then(cache =>
+    cache.addAll({$urls}.map(url => new Request(url, { cache: 'reload' })))
+  ));
+});
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const fallbacks = {$fallbacks};{$pageFallbacks}
+  let fallback;
+  {$fallback}
+  if (!fallback) {
+    return;
+  }
+  event.respondWith(fetch(request).catch(async () => (await caches.match(fallback, { cacheName: {$cacheName} })) ?? Response.error()));
+});
+
+OFFLINE_FALLBACK_LISTENERS;
     }
 
     /**
@@ -181,38 +284,38 @@ OFFLINE_FALLBACK_STRATEGY;
     /**
      * Without pages, the default page is served to every failed navigation, as it always was. With pages, the first
      * one whose pattern matches the URL of the request is served instead. The patterns are written as JSON strings
-     * and compiled by "new RegExp()" when a navigation fails: a pattern is never written as code, and an invalid one
-     * cannot prevent the worker from being installed.
+     * and compiled by "new RegExp()" in the handler: a pattern is never written as code, and an invalid one cannot
+     * prevent the worker from being installed.
      *
-     * @param array<OfflineFallbackPage> $pages
+     * @param list<OfflineFallbackPage> $pages
      *
-     * @return array{string, string} The declaration of the pages, and the code that answers a failed navigation
+     * @return string The declaration of the pages, empty without pages
      */
-    private function documentFallback(array $pages, bool $debug): array
+    private function pageFallbacks(array $pages, bool $debug): string
     {
         if ($pages === []) {
-            return ['', self::DOCUMENT_FALLBACK];
+            return '';
         }
 
         $pageFallbacks = $this->serializer->serialize(
             array_map(static fn (OfflineFallbackPage $page): array => [
                 'page' => $page->page,
                 'match' => $page->match,
-            ], array_values($pages)),
+            ], $pages),
             'json',
             $this->serializerOptions($debug)
         );
 
-        return [sprintf("\n  const pageFallbacks = %s;", $pageFallbacks), self::MATCHING_DOCUMENT_FALLBACK];
+        return sprintf("\n  const pageFallbacks = %s;", $pageFallbacks);
     }
 
     /**
      * The version is written into the code, never into a comment, so that changing it changes the script whatever
      * the debug mode. Without a version, nothing is written and the script stays as it was.
      */
-    private function versionDeclaration(): string
+    private function versionDeclaration(OfflineFallbackConfiguration $offlineFallback): string
     {
-        $version = $this->workbox->offlineFallback->version;
+        $version = $offlineFallback->version;
         if ($version === null || $version === '') {
             return '';
         }

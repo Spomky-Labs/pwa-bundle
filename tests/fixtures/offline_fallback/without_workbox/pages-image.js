@@ -1,0 +1,20 @@
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open("offline").then(cache =>
+    cache.addAll(["/offline.html","/images/offline.svg","/fr/offline","/de/offline"].map(url => new Request(url, { cache: 'reload' })))
+  ));
+});
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const fallbacks = {"pageFallback":"/offline.html","imageFallback":"/images/offline.svg"};
+  const pageFallbacks = [{"page":"/fr/offline","match":"^https?://[^/]+/fr(/|$)"},{"page":"/de/offline","match":"^https?://[^/]+/de(/|$)"}];
+  let fallback;
+  if (request.mode === 'navigate') {
+    fallback = pageFallbacks.find(({ match }) => new RegExp(match).test(request.url))?.page ?? fallbacks.pageFallback;
+  } else if (request.destination === 'image') {
+    fallback = fallbacks.imageFallback;
+  }
+  if (!fallback) {
+    return;
+  }
+  event.respondWith(fetch(request).catch(async () => (await caches.match(fallback, { cacheName: "offline" })) ?? Response.error()));
+});

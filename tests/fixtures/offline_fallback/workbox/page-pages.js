@@ -1,0 +1,27 @@
+workbox.routing.setDefaultHandler(new workbox.strategies.NetworkOnly());
+registerInstallTask(() => {
+  return openCache(registerCacheName('offline')).then(cache =>
+    cache.addAll(["/offline.html","/fr/offline","/de/offline"].map(url => new Request(url, { cache: 'reload' })))
+  );
+}, 10);
+workbox.routing.setCatchHandler(async ({ request }) => {
+  const dest = request.destination;
+  const cache = await openCache('offline');
+  const fallbacks = {"pageFallback":"/offline.html"};
+  const pageFallbacks = [{"page":"/fr/offline","match":"^https?://[^/]+/fr(/|$)"},{"page":"/de/offline","match":"^https?://[^/]+/de(/|$)"}];
+
+  if (dest === 'document') {
+    const page = pageFallbacks.find(({ match }) => new RegExp(match).test(request.url))?.page ?? fallbacks.pageFallback;
+    if (page) {
+      return await cache.match(page) ?? Response.error();
+    }
+  }
+  if (dest === 'image' && fallbacks.imageFallback) {
+    return await cache.match(fallbacks.imageFallback) ?? Response.error();
+  }
+  if (dest === 'font' && fallbacks.fontFallback) {
+    return await cache.match(fallbacks.fontFallback) ?? Response.error();
+  }
+
+  return Response.error();
+});
