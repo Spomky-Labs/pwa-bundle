@@ -14,6 +14,7 @@ use SpomkyLabs\PwaBundle\Dto\Workbox;
 use SpomkyLabs\PwaBundle\Service\CanLogInterface;
 use SpomkyLabs\PwaBundle\Service\ScriptSection;
 use SpomkyLabs\PwaBundle\Service\ServiceWorkerBuilder;
+use function sprintf;
 use Symfony\Component\Serializer\Encoder\JsonEncode;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\SerializerInterface;
@@ -52,11 +53,12 @@ final class OfflineFallback implements ServiceWorkerRuleInterface, CanLogInterfa
         }
         $urls = $this->serializer->serialize(array_values($options), 'json', $this->serializerOptions($debug));
         $fallbacks = $this->serializer->serialize($options, 'json', $this->serializerOptions($debug));
+        $version = $this->versionDeclaration();
 
         $offlineFallback = <<<OFFLINE_FALLBACK_STRATEGY
 workbox.routing.setDefaultHandler(new workbox.strategies.NetworkOnly());
 registerInstallTask(() => {
-  return openCache(registerCacheName('{$cacheName}')).then(cache =>
+{$version}  return openCache(registerCacheName('{$cacheName}')).then(cache =>
     cache.addAll({$urls}.map(url => new Request(url, { cache: 'reload' })))
   );
 }, 10);
@@ -80,8 +82,16 @@ workbox.routing.setCatchHandler(async ({ request }) => {
 
 OFFLINE_FALLBACK_STRATEGY;
 
-        $declaration = ScriptSection::create('OFFLINE FALLBACK', $debug)
-            ->comment('The configuration is set to provide offline fallbacks')
+        $section = ScriptSection::create('OFFLINE FALLBACK', $debug)
+            ->comment('The configuration is set to provide offline fallbacks');
+        if ($version !== '') {
+            $section->comment(
+                'The fallbacks are cached when the worker installs, and browsers install a worker again only when its',
+                'script changes. The version is part of the script: changing it installs the worker again, which caches',
+                'the fallbacks again in the same cache.'
+            );
+        }
+        $declaration = $section
             ->code($offlineFallback)
             ->render();
 
@@ -112,5 +122,22 @@ OFFLINE_FALLBACK_STRATEGY;
         }
 
         return $jsonOptions;
+    }
+
+    /**
+     * The version is written into the code, never into a comment, so that changing it changes the script whatever
+     * the debug mode. Without a version, nothing is written and the script stays as it was.
+     */
+    private function versionDeclaration(): string
+    {
+        $version = $this->workbox->offlineFallback->version;
+        if ($version === null || $version === '') {
+            return '';
+        }
+
+        return sprintf(
+            "  const offlineFallbackVersion = %s;\n",
+            json_encode($version, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+        );
     }
 }

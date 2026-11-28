@@ -13,6 +13,7 @@ use SpomkyLabs\PwaBundle\Tests\DummyImageProcessor;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Config\Definition\Configuration;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Symfony\Component\Config\Definition\Processor;
 
 final class ConfigurationTest extends KernelTestCase
 {
@@ -344,6 +345,65 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
         ]];
+        yield 'Offline fallback with a version' => [[
+            'pwa' => [
+                'serviceworker' => [
+                    'enabled' => true,
+                    'src' => 'sw.js',
+                    'workbox' => [
+                        'offline_fallback' => [
+                            'page' => '/offline.html',
+                            'version' => '2025-01-15',
+                        ],
+                    ],
+                ],
+            ],
+        ]];
+    }
+
+    #[Test]
+    public function anIntegerOfflineFallbackVersionIsReadAsAString(): void
+    {
+        // When
+        $configuration = (new Processor())->processConfiguration($this->getConfiguration(), [
+            'pwa' => [
+                'serviceworker' => [
+                    'enabled' => true,
+                    'src' => 'sw.js',
+                    'workbox' => [
+                        'offline_fallback' => [
+                            'page' => '/offline.html',
+                            'version' => 2,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        // Then
+        static::assertSame('2', $configuration['serviceworker']['workbox']['offline_fallback']['version']);
+    }
+
+    #[Test]
+    public function theOfflineFallbackVersionIsNotSetByDefault(): void
+    {
+        // When
+        $configuration = (new Processor())->processConfiguration($this->getConfiguration(), [
+            'pwa' => [
+                'serviceworker' => [
+                    'enabled' => true,
+                    'src' => 'sw.js',
+                    'workbox' => [
+                        'offline_fallback' => [
+                            'page' => '/offline.html',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        // Then
+        static::assertNull($configuration['serviceworker']['workbox']['offline_fallback']['version']);
     }
 
     /**
@@ -438,6 +498,23 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
             'Invalid configuration for path "pwa.translation_domain": The translation domain must be a string, 123 given.',
+        ];
+        yield 'Offline fallback version that is not a string' => [
+            [
+                'pwa' => [
+                    'serviceworker' => [
+                        'enabled' => true,
+                        'src' => 'sw.js',
+                        'workbox' => [
+                            'offline_fallback' => [
+                                'page' => '/offline.html',
+                                'version' => true,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'The offline fallback version must be a string, true given.',
         ];
     }
 

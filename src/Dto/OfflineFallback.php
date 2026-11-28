@@ -11,6 +11,8 @@ final class OfflineFallback
     #[SerializedName('cache_name')]
     public null|string $cacheName = null;
 
+    public null|string $version = null;
+
     #[SerializedName('page')]
     public null|Url $pageFallback = null;
 

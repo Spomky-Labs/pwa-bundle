@@ -280,6 +280,21 @@ return static function (ContainerConfigurator $container) {
         ],
     ]);
 
+    // The same application with a version given to the offline fallbacks. The empty "resource_caches" keeps the
+    // legacy normalization from adding the default page cache a second time.
+    if ($container->env() === 'offline_fallback_version') {
+        $container->extension('pwa', [
+            'serviceworker' => [
+                'workbox' => [
+                    'resource_caches' => [],
+                    'offline_fallback' => [
+                        'version' => '2025-01-15',
+                    ],
+                ],
+            ],
+        ]);
+    }
+
     // The same application with Workbox switched off, and every rule that has something to write turned on.
     if ($container->env() === 'workbox_disabled') {
         $container->extension('pwa', [
