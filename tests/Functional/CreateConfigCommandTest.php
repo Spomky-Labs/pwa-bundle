@@ -73,6 +73,9 @@ final class CreateConfigCommandTest extends AbstractPwaTestCase
                     'background_color' => '#ffffff',
                 ],
             ],
+            'startup_images' => [
+                'enabled' => true,
+            ],
         ], $configuration);
     }
 
@@ -101,6 +104,10 @@ final class CreateConfigCommandTest extends AbstractPwaTestCase
         // Then
         static::assertSame('HackerNews PWA', $processedConfiguration['manifest']['name']);
         static::assertTrue($processedConfiguration['favicons']['enabled']);
+        static::assertTrue(
+            $processedConfiguration['startup_images']['enabled'],
+            'the generated configuration relies on the favicons to enable the startup images, which is deprecated'
+        );
         static::assertCount(9, $processedConfiguration['manifest']['icons']);
     }
 
@@ -290,6 +297,31 @@ final class CreateConfigCommandTest extends AbstractPwaTestCase
         static::assertSame(Command::INVALID, $commandTester->getStatusCode());
         static::assertStringContainsString('is not supported', $commandTester->getDisplay());
         static::assertFileDoesNotExist($path);
+    }
+
+    #[Test]
+    public function theStartupImagesAreLeftOutWithoutTheFavicons(): void
+    {
+        // Given
+        $commandTester = $this->createCommandTester();
+        $path = $this->configurationPath();
+
+        // When
+        $commandTester->execute([
+            '--path' => $path,
+            '--icon' => 'pwa/1920x1920.svg',
+            '--image-processor' => 'imagick',
+            '--no-favicons' => true,
+            '--no-serviceworker' => true,
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        $configuration = $this->loadConfiguration($path);
+        static::assertArrayNotHasKey('favicons', $configuration);
+        static::assertArrayNotHasKey('startup_images', $configuration);
     }
 
     #[Test]
