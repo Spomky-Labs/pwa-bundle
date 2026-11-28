@@ -128,7 +128,7 @@ When installed via Composer with Symfony Flex, the controllers are automatically
 
 For detailed Symfony integration documentation, visit:
 
-- [Bundle documentation](https://pwa.spomky-labs.com)
+- [Bundle documentation](https://docs.spomky-labs.com/pwa/)
 - [Main framework repository](https://github.com/spomky-labs/pwa-bundle)
 
 ## Example Usage
@@ -214,7 +214,7 @@ npm install
 
 ## Resources
 
-- **Documentation**: https://pwa.spomky-labs.com
+- **Documentation**: https://docs.spomky-labs.com/pwa/
 - **Stimulus Framework**: https://stimulus.hotwired.dev/
 - **MDN Web APIs**: https://developer.mozilla.org/en-US/docs/Web/API
 
