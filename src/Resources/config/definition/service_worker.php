@@ -80,6 +80,15 @@ return static function (DefinitionConfigurator $definition): void {
         ->arrayNode('workbox')
         ->info('The configuration of the workbox.')
         ->canBeDisabled()
+        // The closures below only fill in the defaults of an array, and canBeDisabled() turns a null or a
+        // boolean into one only after them. So the shorthands are spelled out first: "~" is the empty
+        // section "{}", and a boolean is its "enabled" flag.
+        ->beforeNormalization()
+        ->ifTrue(static fn (mixed $v): bool => $v === null || is_bool($v))
+        ->then(static fn (null|bool $v): array => $v === null ? [] : [
+            'enabled' => $v,
+        ])
+        ->end()
         ->beforeNormalization()
         ->ifTrue(is_array(...))
         ->then(static function (array $v): array {
