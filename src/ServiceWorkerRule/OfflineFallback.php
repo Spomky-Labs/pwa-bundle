@@ -12,7 +12,6 @@ use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use SpomkyLabs\PwaBundle\Dto\Asset;
 use SpomkyLabs\PwaBundle\Dto\OfflineFallbackPage;
 use SpomkyLabs\PwaBundle\Dto\Url;
 use SpomkyLabs\PwaBundle\Dto\Workbox;
@@ -159,7 +158,7 @@ OFFLINE_FALLBACK_STRATEGY;
      * as the page of the default locale, and "cache.addAll()" rejects duplicate requests: the worker would never
      * install.
      *
-     * @param array<Url|Asset> $urls
+     * @param array<Url> $urls
      */
     private function urls(array $urls, bool $debug): string
     {
