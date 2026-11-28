@@ -147,6 +147,50 @@ final class WorkboxDeprecatedHelpersTest extends TestCase
         static::assertStringContainsString("self.idb.openDB('background-fetch-db'", $result);
     }
 
+    /**
+     * Each helper listed above warns from its own body, so that the console names every call
+     * left to migrate.
+     */
+    #[Test]
+    public function everyHelperMovedOutOfWorkboxHelpersWarnsWhenCalled(): void
+    {
+        // Given
+        $workbox = new Workbox();
+        $workbox->enabled = true;
+
+        $rule = $this->createRule($workbox);
+
+        // When
+        preg_match_all("/reportDeprecatedHelper\\('([A-Za-z]+)'/", $rule->process(), $matches);
+
+        // Then
+        static::assertEqualsCanonicalizing(array_keys(iterator_to_array(self::dataDeprecatedHelpers())), $matches[1]);
+    }
+
+    /**
+     * idb is imported for the deprecated helpers only: once they are switched off, self.idb
+     * is gone too, so it cannot be the way out of openBackgroundFetchDatabase().
+     */
+    #[Test]
+    public function theBackgroundFetchDatabaseWarningDoesNotPromiseThatIdbStays(): void
+    {
+        // Given
+        $workbox = new Workbox();
+        $workbox->enabled = true;
+
+        $rule = $this->createRule($workbox);
+
+        // When
+        $result = $rule->process();
+
+        // Then
+        static::assertStringContainsString(
+            "reportDeprecatedHelper('openBackgroundFetchDatabase', 'Open your own database with indexedDB.open(), or import idb yourself: self.idb is only imported while \"pwa.serviceworker.workbox.keep_deprecated_helpers\" is true.');",
+            $result
+        );
+        static::assertStringNotContainsString('stays available', $result);
+    }
+
     #[Test]
     public function itIncludesDebugCommentsWhenDebugModeIsEnabled(): void
     {

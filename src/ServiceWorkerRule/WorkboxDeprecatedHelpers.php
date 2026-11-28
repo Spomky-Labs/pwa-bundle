@@ -91,7 +91,7 @@ self.addEventListener('message', (event) => {
 });
 
 async function openBackgroundFetchDatabase() {
-  reportDeprecatedHelper('openBackgroundFetchDatabase', 'Open your own database with self.idb.openDB(), which stays available.');
+  reportDeprecatedHelper('openBackgroundFetchDatabase', 'Open your own database with indexedDB.open(), or import idb yourself: self.idb is only imported while "pwa.serviceworker.workbox.keep_deprecated_helpers" is true.');
   return await self.idb.openDB('{$bgFetchDbName}', 1, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('files')) {

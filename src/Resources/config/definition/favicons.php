@@ -173,7 +173,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->setDeprecated(
             'spomky-labs/phpwa',
             '1.6.0',
-            'The "%node%" configuration key is deprecated. Use the "pwa.startup_images.enabled" configuration key instead.'
+            'The "%path%.%node%" option is deprecated and will be removed in 2.0.0. Use the "pwa.startup_images.enabled" option instead.'
         )
         ->info('Use the icon as a start image for the iOS splash screen. Considered true when omitted.')
         ->end()
