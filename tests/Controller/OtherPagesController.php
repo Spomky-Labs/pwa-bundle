@@ -27,6 +27,15 @@ final class OtherPagesController extends AbstractController
         throw new RuntimeException('This method should not be called.');
     }
 
+    #[Route('/{_locale}/offline', name: 'offline_page', requirements: [
+        '_locale' => 'en|fr|de',
+    ])]
+    public function offline(): never
+    {
+        // This method is intentionally left empty.
+        throw new RuntimeException('This method should not be called.');
+    }
+
     #[Route('/agenda/{date}', name: 'agenda')]
     public function agenda(string $date): never
     {
