@@ -183,7 +183,7 @@ final class SpomkyLabsPwaBundle extends AbstractBundle
             trigger_deprecation(
                 'spomky-labs/phpwa',
                 '1.6.0',
-                'The service worker helpers "registerCacheFirst", "registerMessageTask", "registerPushTask", "registerNotificationAction", "registerPeriodicSyncTask", "registerBackgroundFetchTask" and "openBackgroundFetchDatabase" are deprecated and will be removed in 2.0.0. Replace them with plain "self.addEventListener()" calls in your own service worker source, then set "pwa.serviceworker.workbox.keep_deprecated_helpers" to false.'
+                'The service worker helpers "registerCacheFirst", "registerMessageTask", "registerPushTask", "registerNotificationAction", "registerPeriodicSyncTask", "registerBackgroundFetchTask", "openBackgroundFetchDatabase", "structuredPushNotificationSupport", "simplePushNotificationSupport" and "notifyPeriodicSyncClients" are deprecated and will be removed in 2.0.0. Replace them with plain "self.addEventListener()" calls in your own service worker source, then set "pwa.serviceworker.workbox.keep_deprecated_helpers" to false.'
             );
 
             return;

@@ -89,7 +89,7 @@ final class StartupImagesDefaultDeprecationTest extends TestCase
 
         static::assertSame($useStartImage, $startupImages['enabled']);
         static::assertSame([
-            'Since spomky-labs/phpwa 1.6.0: The "use_start_image" configuration key is deprecated. Use the "pwa.startup_images.enabled" configuration key instead.',
+            'Since spomky-labs/phpwa 1.6.0: The "pwa.favicons.use_start_image" option is deprecated and will be removed in 2.0.0. Use the "pwa.startup_images.enabled" option instead.',
         ], $deprecations);
     }
 

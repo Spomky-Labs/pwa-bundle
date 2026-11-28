@@ -282,7 +282,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->booleanNode('keep_deprecated_helpers')
         ->defaultTrue()
         ->info(
-            'Whether to emit the deprecated service worker helpers (registerPushTask, registerMessageTask, registerNotificationAction, registerPeriodicSyncTask, registerBackgroundFetchTask, registerCacheFirst and the background fetch storage). They are deprecated since 1.6.0 and will be removed in 2.0.0: replace them with plain "self.addEventListener()" calls in your own service worker source, then set this option to false.'
+            'Whether to emit the deprecated service worker helpers (registerCacheFirst, registerMessageTask, registerPushTask, registerNotificationAction, registerPeriodicSyncTask, registerBackgroundFetchTask, openBackgroundFetchDatabase, structuredPushNotificationSupport, simplePushNotificationSupport and notifyPeriodicSyncClients) and to import the idb library, which only they use. They are deprecated since 1.6.0 and will be removed in 2.0.0: replace them with plain "self.addEventListener()" calls in your own service worker source, then set this option to false.'
         )
         ->end()
         ->arrayNode('config')
