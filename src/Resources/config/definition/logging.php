@@ -9,7 +9,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->children()
         ->scalarNode('logger')
         ->defaultNull()
-        ->info('The logger service to use. If not set, the default logger will be used.')
+        ->info('The logger service the bundle logs to. If not set, the bundle does not log.')
         ->end()
         ->end();
 };
