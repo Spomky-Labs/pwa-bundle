@@ -6,7 +6,6 @@ namespace SpomkyLabs\PwaBundle\Service;
 
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use RuntimeException;
 use SpomkyLabs\PwaBundle\Dto\StartupImages;
 use SpomkyLabs\PwaBundle\Dto\StartupImageTheme;
 use SpomkyLabs\PwaBundle\StartupImage\ColorScheme;
@@ -90,15 +89,15 @@ final class StartupImagesCompiler implements FileCompilerInterface, CanLogInterf
      * No template means the historical image, which asks nothing of the application beyond the image
      * processor. A template is the opposite: it was configured on purpose, so a missing requirement is
      * reported rather than worked around.
+     *
+     * It is reported by the renderer, when it needs what is missing, and not up front: the files are also listed
+     * on every page, for "pwa()" to write their tags. Naming a file only takes Twig, which fingerprints the
+     * document, while painting it takes a browser, which a production server running "pwa()" usually lacks.
      */
     private function getRenderer(): StartupImageRendererInterface
     {
         if ($this->startupImages->template === null) {
             return $this->iconRenderer;
-        }
-        $reason = $this->templateRenderer->getUnavailabilityReason();
-        if ($reason !== null) {
-            throw new RuntimeException($reason);
         }
 
         return $this->templateRenderer;
