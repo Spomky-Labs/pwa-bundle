@@ -8,8 +8,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use SpomkyLabs\PwaBundle\Dto\Manifest;
 use SpomkyLabs\PwaBundle\Dto\Screenshot;
-use SpomkyLabs\PwaBundle\Dto\ShareTarget;
-use SpomkyLabs\PwaBundle\Dto\ShareTargetParameters;
 use SpomkyLabs\PwaBundle\Dto\Shortcut;
 use SpomkyLabs\PwaBundle\Dto\Widget;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -32,16 +30,11 @@ final class ManifestTest extends TestCase
         $widget->screenshots = [$widgetScreenshot];
         $screenshot = new Screenshot();
         $screenshot->label = 'app.screenshot';
-        $parameters = new ShareTargetParameters();
-        $parameters->title = 'app.share_target';
-        $shareTarget = new ShareTarget();
-        $shareTarget->params = $parameters;
         $manifest = new Manifest();
         $manifest->name = 'app.name';
         $manifest->shortcuts = [$shortcut];
         $manifest->widgets = [$widget];
         $manifest->screenshots = [$screenshot];
-        $manifest->shareTarget = $shareTarget;
 
         // When
         $manifest->setTranslationDomain('app');
@@ -55,6 +48,5 @@ final class ManifestTest extends TestCase
             new TranslatableMessage('app.widget_screenshot', [], 'app'),
             $widgetScreenshot->getLabel()
         );
-        static::assertEquals(new TranslatableMessage('app.share_target', [], 'app'), $parameters->getTitle());
     }
 }

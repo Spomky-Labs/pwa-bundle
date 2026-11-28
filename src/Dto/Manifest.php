@@ -142,7 +142,6 @@ final class Manifest
                 $member->setTranslationDomain($translationDomain);
             }
         }
-        $this->shareTarget?->params?->setTranslationDomain($translationDomain);
     }
 
     /**
