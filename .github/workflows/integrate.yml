@@ -179,8 +179,17 @@ jobs:
       image: ghcr.io/spomky-labs/phpqa:${{ matrix.php-version }}
     env:
       XDEBUG_MODE: coverage
+      # The service worker compiled without Workbox is executed by Node.js in
+      # OfflineFallbackWithoutWorkboxRuntimeTest. Those tests skip themselves when
+      # Node.js is missing; here they fail instead, so they cannot stop running unnoticed.
+      PWA_REQUIRE_NODE: '1'
     steps:
       - uses: actions/checkout@v7
+      # The phpqa image has no Node.js. It is a Debian (glibc) image, so the official
+      # Linux build that setup-node installs runs in it.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
       - uses: ramsey/composer-install@v4
         with:
           dependency-versions: ${{ matrix.lowest-deps && 'lowest' || 'highest' }}

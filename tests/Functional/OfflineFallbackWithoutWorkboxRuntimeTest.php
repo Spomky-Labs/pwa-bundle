@@ -214,6 +214,10 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
     {
         $node = (new ExecutableFinder())->find('node');
         if ($node === null) {
+            // The CI sets PWA_REQUIRE_NODE: there, a missing Node.js is a broken job, not a reason to skip.
+            if (getenv('PWA_REQUIRE_NODE') === '1') {
+                static::fail('Node.js is needed to run the compiled service worker, and PWA_REQUIRE_NODE is set.');
+            }
             static::markTestSkipped('Node.js is needed to run the compiled service worker.');
         }
         self::bootKernel([
