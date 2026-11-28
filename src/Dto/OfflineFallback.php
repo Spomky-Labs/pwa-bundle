@@ -14,9 +14,15 @@ final class OfflineFallback
     #[SerializedName('page')]
     public null|Url $pageFallback = null;
 
+    /**
+     * A URL node in the configuration, like the page: an asset path, a route name or a URL.
+     */
     #[SerializedName('image')]
-    public null|Asset $imageFallback = null;
+    public null|Url $imageFallback = null;
 
+    /**
+     * A URL node in the configuration, like the page: an asset path, a route name or a URL.
+     */
     #[SerializedName('font')]
-    public null|Asset $fontFallback = null;
+    public null|Url $fontFallback = null;
 }
