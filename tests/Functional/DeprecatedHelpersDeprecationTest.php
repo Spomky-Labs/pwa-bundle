@@ -39,7 +39,7 @@ final class DeprecatedHelpersDeprecationTest extends TestCase
         ]);
 
         static::assertSame([
-            'Since spomky-labs/phpwa 1.6.0: The service worker helpers "registerCacheFirst", "registerMessageTask", "registerPushTask", "registerNotificationAction", "registerPeriodicSyncTask", "registerBackgroundFetchTask", "openBackgroundFetchDatabase", "structuredPushNotificationSupport", "simplePushNotificationSupport" and "notifyPeriodicSyncClients" are deprecated and will be removed in 2.0.0. Replace them with plain "self.addEventListener()" calls in your own service worker source, then set "pwa.serviceworker.workbox.keep_deprecated_helpers" to false.',
+            'Since spomky-labs/pwa-bundle 1.6.0: The service worker helpers "registerCacheFirst", "registerMessageTask", "registerPushTask", "registerNotificationAction", "registerPeriodicSyncTask", "registerBackgroundFetchTask", "openBackgroundFetchDatabase", "structuredPushNotificationSupport", "simplePushNotificationSupport" and "notifyPeriodicSyncClients" are deprecated and will be removed in 2.0.0. Replace them with plain "self.addEventListener()" calls in your own service worker source, then set "pwa.serviceworker.workbox.keep_deprecated_helpers" to false.',
         ], $deprecations);
     }
 

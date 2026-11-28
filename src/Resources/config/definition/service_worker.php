@@ -181,7 +181,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->defaultFalse()
         ->info('Whether to use the local workbox or the CDN. Deprecated: the bundled files are the supported ones.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.5.0',
             'The "%path%.%node%" option is deprecated and will be removed in 2.0.0. The bundle serves the Workbox version it ships from your own application.'
         )
@@ -210,7 +210,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->scalarNode('version')
         ->defaultValue('7.4.1')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.5.0',
             'The "%path%.%node%" option is deprecated and will be removed in 2.0.0. The bundle generates a service worker for the Workbox version it ships, and ships the only one it supports.'
         )
@@ -220,7 +220,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->defaultValue('/workbox')
         ->info('The public path to the local workbox. Only used if use_cdn is false.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.5.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. use "config.workbox_public_url" instead.'
         )
@@ -231,7 +231,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->end()
         ->scalarNode('workbox_import_placeholder')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. No replacement.'
         )
@@ -241,7 +241,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->end()
         ->scalarNode('standard_rules_placeholder')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. No replacement.'
         )
@@ -251,7 +251,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->end()
         ->scalarNode('offline_fallback_placeholder')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. No replacement.'
         )
@@ -261,7 +261,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->end()
         ->scalarNode('widgets_placeholder')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. No replacement.'
         )
@@ -297,7 +297,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->scalarNode('version')
         ->defaultValue('7.4.1')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.6.0',
             'The "%path%.%node%" option is deprecated and will be removed in 2.0.0. The bundle generates a service worker for the Workbox version it ships, and ships the only one it supports.'
         )
@@ -306,7 +306,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->booleanNode('use_cdn')
         ->defaultFalse()
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.6.0',
             'The "%path%.%node%" option is deprecated and will be removed in 2.0.0. The bundle serves the Workbox version it ships from your own application.'
         )
@@ -576,7 +576,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->arrayNode('background_fetch')
         ->canBeEnabled()
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.6.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. It imposes an IndexedDB schema and a client/service worker protocol that no application reuses as-is. Handle the "backgroundfetchsuccess" event in your own service worker source instead.'
         )
@@ -605,7 +605,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->defaultValue('images')
         ->info('The name of the image cache.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.image_cache.cache_name" instead.'
         )
@@ -614,7 +614,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->defaultValue('fonts')
         ->info('The name of the font cache.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.font_cache.cache_name" instead.'
         )
@@ -623,7 +623,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->defaultValue('pages')
         ->info('The name of the page cache.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.resource_caches[].cache_name" instead.'
         )
@@ -632,7 +632,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->defaultValue('assets')
         ->info('The name of the asset cache.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.asset_cache.cache_name" instead.'
         )
@@ -645,7 +645,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The regex to match the images.')
         ->example('/\.(ico|png|jpe?g|gif|svg|webp|bmp)$/')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.image_cache.regex" instead.'
         )
@@ -655,7 +655,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The regex to match the static files.')
         ->example('/\.(css|js|json|xml|txt|map)$/')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.asset_cache.regex" instead.'
         )
@@ -665,7 +665,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The regex to match the static files.')
         ->example('/\.(ttf|eot|otf|woff2)$/')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.font_cache.regex" instead.'
         )
@@ -675,7 +675,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The maximum number of entries in the image cache.')
         ->example([50, 100, 200])
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.image_cache.max_entries" instead.'
         )
@@ -685,7 +685,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The maximum number of seconds before the image cache is invalidated.')
         ->example([60 * 60 * 24 * 365, 60 * 60 * 24 * 30, 60 * 60 * 24 * 7])
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.image_cache.max_age" instead.'
         )
@@ -695,7 +695,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The maximum number of entries in the font cache.')
         ->example([30, 50, 100])
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.font_cache.max_entries" instead.'
         )
@@ -705,7 +705,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The maximum number of seconds before the font cache is invalidated.')
         ->example([60 * 60 * 24 * 365, 60 * 60 * 24 * 30, 60 * 60 * 24 * 7])
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.font_cache.max_age" instead.'
         )
@@ -715,7 +715,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->info('The network timeout in seconds before cache is called (for warm cache URLs only).')
         ->example([1, 2, 5])
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.resource_caches[].network_timeout" instead.'
         )
@@ -726,7 +726,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->treatTrueLike([])
         ->info('The URLs to warm the cache. The URLs shall be served by the application.')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" option is deprecated and will be removed in 2.0.0. Please use "pwa.serviceworker.workbox.resource_caches[].urls" instead.'
         )

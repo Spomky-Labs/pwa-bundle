@@ -10,7 +10,7 @@ return static function (DefinitionConfigurator $definition): void {
         ->children()
         ->integerNode('path_type_reference')
         ->setDeprecated(
-            'spomky-labs/phpwa',
+            'spomky-labs/pwa-bundle',
             '1.1.0',
             'The "%node%" configuration key is deprecated. Use the "path_type_reference" of URL nodes instead.'
         )
