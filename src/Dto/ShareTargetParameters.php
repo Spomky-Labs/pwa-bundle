@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace SpomkyLabs\PwaBundle\Dto;
 
-use Symfony\Contracts\Translation\TranslatableInterface;
-
+/**
+ * The names of the query parameters the shared data is sent in. They are identifiers the receiving endpoint reads,
+ * not texts shown to the user, so they are never translated.
+ */
 final class ShareTargetParameters
 {
-    use TranslatableTrait;
-
     public null|string $title = null;
 
     public null|string $text = null;
@@ -20,14 +20,4 @@ final class ShareTargetParameters
      * @var array<File>
      */
     public array $files = [];
-
-    public function getTitle(): null|string|TranslatableInterface
-    {
-        return $this->provideTranslation($this->title);
-    }
-
-    public function getText(): null|string|TranslatableInterface
-    {
-        return $this->provideTranslation($this->text);
-    }
 }
