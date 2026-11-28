@@ -68,6 +68,20 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
         ]];
+        yield 'Favicons with an apple-touch-icon override' => [[
+            'pwa' => [
+                'favicons' => [
+                    'enabled' => true,
+                    'default' => [
+                        'src' => 'pwa/1920x1920.svg',
+                    ],
+                    'apple_touch_icon' => [
+                        'background_color' => '#00bc7d',
+                        'image_scale' => 80,
+                    ],
+                ],
+            ],
+        ]];
         yield 'Manifest only' => [[
             'pwa' => [
                 'manifest' => [
@@ -364,6 +378,22 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
             'Invalid configuration for path "pwa.favicons": The default theme favicon shall be defined',
+        ];
+        yield 'Apple-touch-icon image scale out of range' => [
+            [
+                'pwa' => [
+                    'favicons' => [
+                        'enabled' => true,
+                        'default' => [
+                            'src' => 'pwa/1920x1920.svg',
+                        ],
+                        'apple_touch_icon' => [
+                            'image_scale' => 120,
+                        ],
+                    ],
+                ],
+            ],
+            'The value 120 is too big for path "pwa.favicons.apple_touch_icon.image_scale". Should be less than or equal to 100',
         ];
         yield 'Inline localization with a locale placeholder' => [
             [
