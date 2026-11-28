@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Language**: PHP 8.2+ (strict types)
 - **Framework**: Symfony 6.4+, 7.0+, 8.0+
 - **Namespace**: `SpomkyLabs\PwaBundle\`
-- **Documentation**: https://pwa.spomky-labs.com/
+- **Documentation**: https://docs.spomky-labs.com/pwa/
 
 ## Commands
 
