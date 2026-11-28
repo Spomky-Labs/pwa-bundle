@@ -49,6 +49,7 @@ use SpomkyLabs\PwaBundle\StartupImage\DeviceCatalog;
 use SpomkyLabs\PwaBundle\StartupImage\HtmlRendererInterface;
 use SpomkyLabs\PwaBundle\StartupImage\IconStartupImageRenderer;
 use SpomkyLabs\PwaBundle\StartupImage\TemplateStartupImageRenderer;
+use SpomkyLabs\PwaBundle\Translation\ConfigurationExtractor;
 use SpomkyLabs\PwaBundle\Twig\InstanceOfExtension;
 use SpomkyLabs\PwaBundle\Twig\PwaExtension;
 use SpomkyLabs\PwaBundle\Twig\PwaRuntime;
@@ -57,6 +58,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use Symfony\Component\Mime\MimeTypes;
 use Symfony\Component\Panther\Client;
+use Symfony\Component\Translation\Extractor\ExtractorInterface;
 use Symfony\Component\Yaml\Yaml;
 use Symfony\UX\Icons\IconRendererInterface;
 
@@ -162,6 +164,17 @@ return static function (ContainerConfigurator $configurator): void {
             '$config' => param('spomky_labs_pwa.speculation_rules.config'),
         ])
     ;
+
+    /* Translation */
+    // Read by debug:translation and translation:extract. Without symfony/translation, the configured strings are
+    // handed over untranslated, and there is nothing to extract.
+    if (interface_exists(ExtractorInterface::class)) {
+        $container->set(ConfigurationExtractor::class)
+            ->tag('translation.extractor', [
+                'alias' => 'pwa',
+            ])
+        ;
+    }
 
     /* Commands */
     $container->set(CompileCommand::class);
