@@ -345,6 +345,23 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
         ]];
+        yield 'Offline fallback pages' => [[
+            'pwa' => self::offlinePages([
+                [
+                    'page' => [
+                        'path' => 'app_offline',
+                        'params' => [
+                            '_locale' => 'fr',
+                        ],
+                    ],
+                    'match' => '^https?://[^/]+/fr(/|$)',
+                ],
+                [
+                    'page' => 'pwa/offline-de.html',
+                    'match' => '/de/',
+                ],
+            ]),
+        ]];
         yield 'Offline fallback with a version' => [[
             'pwa' => [
                 'serviceworker' => [
@@ -359,6 +376,63 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
         ]];
+    }
+
+    #[Test]
+    public function theOfflinePagesAreReadWithTheirOwnRouteParameters(): void
+    {
+        // When
+        $configuration = (new Processor())->processConfiguration($this->getConfiguration(), [
+            'pwa' => self::offlinePages([
+                [
+                    'page' => [
+                        'path' => 'app_offline',
+                        'params' => [
+                            '_locale' => 'fr',
+                        ],
+                    ],
+                    'match' => '^https?://[^/]+/fr(/|$)',
+                ],
+                [
+                    'page' => '/de/offline',
+                    'match' => '/de/',
+                ],
+            ]),
+        ]);
+
+        // Then
+        static::assertEquals([
+            [
+                'page' => [
+                    'path' => 'app_offline',
+                    'params' => [
+                        '_locale' => 'fr',
+                    ],
+                    'path_type_reference' => 1,
+                ],
+                'match' => '^https?://[^/]+/fr(/|$)',
+            ],
+            [
+                'page' => [
+                    'path' => '/de/offline',
+                    'path_type_reference' => 1,
+                    'params' => [],
+                ],
+                'match' => '/de/',
+            ],
+        ], $configuration['serviceworker']['workbox']['offline_fallback']['pages']);
+    }
+
+    #[Test]
+    public function thereIsNoOfflinePageByDefault(): void
+    {
+        // When
+        $configuration = (new Processor())->processConfiguration($this->getConfiguration(), [
+            'pwa' => self::offlinePages(null),
+        ]);
+
+        // Then
+        static::assertSame([], $configuration['serviceworker']['workbox']['offline_fallback']['pages']);
     }
 
     #[Test]
@@ -515,6 +589,87 @@ final class ConfigurationTest extends KernelTestCase
                 ],
             ],
             'The offline fallback version must be a string, true given.',
+        ];
+        yield 'Offline page without pattern' => [
+            [
+                'pwa' => self::offlinePages([
+                    [
+                        'page' => 'app_offline',
+                    ],
+                ]),
+            ],
+            'The child config "match" under "pwa.serviceworker.workbox.offline_fallback.pages.0" must be configured',
+        ];
+        yield 'Offline page pattern without page' => [
+            [
+                'pwa' => self::offlinePages([
+                    [
+                        'match' => '/fr/',
+                    ],
+                ]),
+            ],
+            'The child config "page" under "pwa.serviceworker.workbox.offline_fallback.pages.0" must be configured',
+        ];
+        yield 'Offline page with an empty pattern' => [
+            [
+                'pwa' => self::offlinePages([
+                    [
+                        'page' => 'app_offline',
+                        'match' => '',
+                    ],
+                ]),
+            ],
+            'The path "pwa.serviceworker.workbox.offline_fallback.pages.0.match" cannot contain an empty value',
+        ];
+        yield 'Offline page with a pattern that is not a string' => [
+            [
+                'pwa' => self::offlinePages([
+                    [
+                        'page' => 'app_offline',
+                        'match' => 1,
+                    ],
+                ]),
+            ],
+            'The offline page "match" pattern must be a string, 1 given.',
+        ];
+        yield 'Offline page given as a URL node' => [
+            [
+                'pwa' => self::offlinePages([
+                    [
+                        'path' => 'app_offline',
+                        'params' => [
+                            '_locale' => 'fr',
+                        ],
+                        'match' => '/fr/',
+                    ],
+                ]),
+            ],
+            'Unrecognized options "path, params" under "pwa.serviceworker.workbox.offline_fallback.pages.0"',
+        ];
+    }
+
+    /**
+     * @param array<array-key, mixed>|null $pages
+     *
+     * @return array<string, mixed>
+     */
+    private static function offlinePages(null|array $pages): array
+    {
+        $offlineFallback = [
+            'page' => '/offline.html',
+        ];
+        if ($pages !== null) {
+            $offlineFallback['pages'] = $pages;
+        }
+
+        return [
+            'serviceworker' => [
+                'enabled' => true,
+                'src' => 'sw.js',
+                'workbox' => [
+                    'offline_fallback' => $offlineFallback,
+                ],
+            ],
         ];
     }
 

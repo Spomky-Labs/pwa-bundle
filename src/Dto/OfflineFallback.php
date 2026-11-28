@@ -16,6 +16,11 @@ final class OfflineFallback
     #[SerializedName('page')]
     public null|Url $pageFallback = null;
 
+    /**
+     * @var array<OfflineFallbackPage>
+     */
+    public array $pages = [];
+
     #[SerializedName('image')]
     public null|Asset $imageFallback = null;
 
