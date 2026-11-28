@@ -189,7 +189,7 @@ JS;
         $rule = $this->rule();
         $offlineFallback = $this->serviceWorkerBuilder()
             ->create()
-            ->workbox->offlineFallback;
+            ->offlineFallback;
 
         // When
         $offlineFallback->version = '1';
@@ -210,7 +210,7 @@ JS;
         $rule = $this->rule();
         $this->serviceWorkerBuilder()
             ->create()
-            ->workbox->offlineFallback->version = "v2'; self.skipWaiting(); \"\\";
+            ->offlineFallback->version = "v2'; self.skipWaiting(); \"\\";
 
         // When
         $script = $rule->process(false);

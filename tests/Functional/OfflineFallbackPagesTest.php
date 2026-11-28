@@ -110,7 +110,7 @@ final class OfflineFallbackPagesTest extends KernelTestCase
         $rule = $this->rule();
         $this->serviceWorkerBuilder()
             ->create()
-            ->workbox->offlineFallback->pageFallback = null;
+            ->offlineFallback->pageFallback = null;
 
         // When
         $script = $rule->process(false);

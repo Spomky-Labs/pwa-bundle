@@ -34,6 +34,11 @@ final class Workbox
     #[SerializedName('google_fonts')]
     public GoogleFontCache $googleFontCache;
 
+    /**
+     * @deprecated since 1.6.0, will be removed in 2.0.0. Use ServiceWorker::$offlineFallback instead: the offline
+     * fallbacks are configured under "pwa.serviceworker.offline_fallback" and work with or without Workbox. Until
+     * then, the service worker builder sets this property to the same object.
+     */
     #[SerializedName('offline_fallback')]
     public OfflineFallback $offlineFallback;
 
@@ -74,6 +79,7 @@ final class Workbox
         $this->fontCache = new FontCache();
         $this->assetCache = new AssetCache();
         $this->googleFontCache = new GoogleFontCache();
+        // @phpstan-ignore property.deprecated
         $this->offlineFallback = new OfflineFallback();
     }
 }

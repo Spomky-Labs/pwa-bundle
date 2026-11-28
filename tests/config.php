@@ -263,6 +263,9 @@ return static function (ContainerConfigurator $container) {
             // 'src' => __DIR__ . '/sw.js',
             'scope' => '/',
             'use_cache' => true,
+            'offline_fallback' => [
+                'page' => '/offline.html',
+            ],
             'workbox' => [
                 'resource_caches' => [
                     [
@@ -273,9 +276,6 @@ return static function (ContainerConfigurator $container) {
                         'preload_urls' => ['privacy_policy', 'terms_of_service', '@static-pages', '@widgets'],
                     ],
                 ],
-                'offline_fallback' => [
-                    'page' => '/offline.html',
-                ],
             ],
         ],
     ]);
@@ -285,11 +285,11 @@ return static function (ContainerConfigurator $container) {
     if ($container->env() === 'offline_fallback_version') {
         $container->extension('pwa', [
             'serviceworker' => [
+                'offline_fallback' => [
+                    'version' => '2025-01-15',
+                ],
                 'workbox' => [
                     'resource_caches' => [],
-                    'offline_fallback' => [
-                        'version' => '2025-01-15',
-                    ],
                 ],
             ],
         ]);
@@ -300,44 +300,70 @@ return static function (ContainerConfigurator $container) {
     if ($container->env() === 'offline_fallback_pages') {
         $container->extension('pwa', [
             'serviceworker' => [
-                'workbox' => [
-                    'resource_caches' => [],
-                    'offline_fallback' => [
-                        'pages' => [
-                            [
-                                'page' => [
-                                    'path' => 'offline_page',
-                                    'params' => [
-                                        '_locale' => 'fr',
-                                    ],
+                'offline_fallback' => [
+                    'pages' => [
+                        [
+                            'page' => [
+                                'path' => 'offline_page',
+                                'params' => [
+                                    '_locale' => 'fr',
                                 ],
-                                'match' => '^https?://[^/]+/fr(/|$)',
                             ],
-                            [
-                                'page' => [
-                                    'path' => 'offline_page',
-                                    'params' => [
-                                        '_locale' => 'de',
-                                    ],
+                            'match' => '^https?://[^/]+/fr(/|$)',
+                        ],
+                        [
+                            'page' => [
+                                'path' => 'offline_page',
+                                'params' => [
+                                    '_locale' => 'de',
                                 ],
-                                'match' => '^https?://[^/]+/de(/|$)',
                             ],
-                            [
-                                'page' => '/offline.html',
-                                'match' => '\\.html?$|\'"</script>',
-                            ],
+                            'match' => '^https?://[^/]+/de(/|$)',
+                        ],
+                        [
+                            'page' => '/offline.html',
+                            'match' => '\\.html?$|\'"</script>',
                         ],
                     ],
+                ],
+                'workbox' => [
+                    'resource_caches' => [],
                 ],
             ],
         ]);
     }
 
-    // The same application with Workbox switched off, and every rule that has something to write turned on.
+    // The same application with Workbox switched off, and every rule that has something to write turned on. The
+    // offline fallbacks have a page per locale on top of the default page, an image, a font and a version.
     if ($container->env() === 'workbox_disabled') {
         $container->extension('pwa', [
             'serviceworker' => [
                 'skip_waiting' => true,
+                'offline_fallback' => [
+                    'version' => '2025-01-15',
+                    'pages' => [
+                        [
+                            'page' => [
+                                'path' => 'offline_page',
+                                'params' => [
+                                    '_locale' => 'fr',
+                                ],
+                            ],
+                            'match' => '^https?://[^/]+/fr(/|$)',
+                        ],
+                        [
+                            'page' => [
+                                'path' => 'offline_page',
+                                'params' => [
+                                    '_locale' => 'de',
+                                ],
+                            ],
+                            'match' => '^https?://[^/]+/de(/|$)',
+                        ],
+                    ],
+                    'image' => '/images/offline.svg',
+                    'font' => '/fonts/offline.woff2',
+                ],
                 'workbox' => [
                     'enabled' => false,
                     'navigation_preload' => true,

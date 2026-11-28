@@ -26,6 +26,10 @@ final class ServiceWorkerBuilder
         if ($this->serviceWorker === null) {
             $result = $this->denormalizer->denormalize($this->config, ServiceWorker::class);
             assert($result instanceof ServiceWorker);
+            // The offline fallbacks moved out of "workbox" in 1.6.0. The deprecated property holds the same object,
+            // so that reading or changing it still reads or changes what the service worker is built from.
+            // @phpstan-ignore property.deprecated
+            $result->workbox->offlineFallback = $result->offlineFallback;
             $this->serviceWorker = $result;
         }
 

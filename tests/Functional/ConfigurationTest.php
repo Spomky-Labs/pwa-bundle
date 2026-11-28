@@ -328,6 +328,9 @@ final class ConfigurationTest extends KernelTestCase
                     'src' => __DIR__ . '/sw.js',
                     'scope' => '/',
                     'use_cache' => true,
+                    'offline_fallback' => [
+                        'page' => '/offline.html',
+                    ],
                     'workbox' => [
                         'resource_caches' => [
                             [
@@ -337,9 +340,6 @@ final class ConfigurationTest extends KernelTestCase
                                 'broadcast' => true,
                                 'preload_urls' => ['privacy_policy', 'terms_of_service', '@static-pages', '@widgets'],
                             ],
-                        ],
-                        'offline_fallback' => [
-                            'page' => '/offline.html',
                         ],
                     ],
                 ],
@@ -367,10 +367,33 @@ final class ConfigurationTest extends KernelTestCase
                 'serviceworker' => [
                     'enabled' => true,
                     'src' => 'sw.js',
+                    'offline_fallback' => [
+                        'page' => '/offline.html',
+                        'version' => '2025-01-15',
+                    ],
+                ],
+            ],
+        ]];
+        yield 'Offline fallback without Workbox' => [[
+            'pwa' => [
+                'serviceworker' => [
+                    'enabled' => true,
+                    'src' => 'sw.js',
+                    'offline_fallback' => [
+                        'page' => '/offline.html',
+                    ],
+                    'workbox' => false,
+                ],
+            ],
+        ]];
+        yield 'Offline fallback under Workbox (deprecated)' => [[
+            'pwa' => [
+                'serviceworker' => [
+                    'enabled' => true,
+                    'src' => 'sw.js',
                     'workbox' => [
                         'offline_fallback' => [
                             'page' => '/offline.html',
-                            'version' => '2025-01-15',
                         ],
                     ],
                 ],
@@ -420,7 +443,7 @@ final class ConfigurationTest extends KernelTestCase
                 ],
                 'match' => '/de/',
             ],
-        ], $configuration['serviceworker']['workbox']['offline_fallback']['pages']);
+        ], $configuration['serviceworker']['offline_fallback']['pages']);
     }
 
     #[Test]
@@ -432,7 +455,7 @@ final class ConfigurationTest extends KernelTestCase
         ]);
 
         // Then
-        static::assertSame([], $configuration['serviceworker']['workbox']['offline_fallback']['pages']);
+        static::assertSame([], $configuration['serviceworker']['offline_fallback']['pages']);
     }
 
     #[Test]
@@ -444,18 +467,16 @@ final class ConfigurationTest extends KernelTestCase
                 'serviceworker' => [
                     'enabled' => true,
                     'src' => 'sw.js',
-                    'workbox' => [
-                        'offline_fallback' => [
-                            'page' => '/offline.html',
-                            'version' => 2,
-                        ],
+                    'offline_fallback' => [
+                        'page' => '/offline.html',
+                        'version' => 2,
                     ],
                 ],
             ],
         ]);
 
         // Then
-        static::assertSame('2', $configuration['serviceworker']['workbox']['offline_fallback']['version']);
+        static::assertSame('2', $configuration['serviceworker']['offline_fallback']['version']);
     }
 
     #[Test]
@@ -467,17 +488,15 @@ final class ConfigurationTest extends KernelTestCase
                 'serviceworker' => [
                     'enabled' => true,
                     'src' => 'sw.js',
-                    'workbox' => [
-                        'offline_fallback' => [
-                            'page' => '/offline.html',
-                        ],
+                    'offline_fallback' => [
+                        'page' => '/offline.html',
                     ],
                 ],
             ],
         ]);
 
         // Then
-        static::assertNull($configuration['serviceworker']['workbox']['offline_fallback']['version']);
+        static::assertNull($configuration['serviceworker']['offline_fallback']['version']);
     }
 
     /**
@@ -579,11 +598,9 @@ final class ConfigurationTest extends KernelTestCase
                     'serviceworker' => [
                         'enabled' => true,
                         'src' => 'sw.js',
-                        'workbox' => [
-                            'offline_fallback' => [
-                                'page' => '/offline.html',
-                                'version' => true,
-                            ],
+                        'offline_fallback' => [
+                            'page' => '/offline.html',
+                            'version' => true,
                         ],
                     ],
                 ],
@@ -598,7 +615,7 @@ final class ConfigurationTest extends KernelTestCase
                     ],
                 ]),
             ],
-            'The child config "match" under "pwa.serviceworker.workbox.offline_fallback.pages.0" must be configured',
+            'The child config "match" under "pwa.serviceworker.offline_fallback.pages.0" must be configured',
         ];
         yield 'Offline page pattern without page' => [
             [
@@ -608,7 +625,7 @@ final class ConfigurationTest extends KernelTestCase
                     ],
                 ]),
             ],
-            'The child config "page" under "pwa.serviceworker.workbox.offline_fallback.pages.0" must be configured',
+            'The child config "page" under "pwa.serviceworker.offline_fallback.pages.0" must be configured',
         ];
         yield 'Offline page with an empty pattern' => [
             [
@@ -619,7 +636,7 @@ final class ConfigurationTest extends KernelTestCase
                     ],
                 ]),
             ],
-            'The path "pwa.serviceworker.workbox.offline_fallback.pages.0.match" cannot contain an empty value',
+            'The path "pwa.serviceworker.offline_fallback.pages.0.match" cannot contain an empty value',
         ];
         yield 'Offline page with a pattern that is not a string' => [
             [
@@ -644,7 +661,7 @@ final class ConfigurationTest extends KernelTestCase
                     ],
                 ]),
             ],
-            'Unrecognized options "path, params" under "pwa.serviceworker.workbox.offline_fallback.pages.0"',
+            'Unrecognized options "path, params" under "pwa.serviceworker.offline_fallback.pages.0"',
         ];
     }
 
@@ -666,9 +683,7 @@ final class ConfigurationTest extends KernelTestCase
             'serviceworker' => [
                 'enabled' => true,
                 'src' => 'sw.js',
-                'workbox' => [
-                    'offline_fallback' => $offlineFallback,
-                ],
+                'offline_fallback' => $offlineFallback,
             ],
         ];
     }
