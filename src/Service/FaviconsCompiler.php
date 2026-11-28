@@ -11,7 +11,9 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use SpomkyLabs\PwaBundle\Dto\Asset;
+use SpomkyLabs\PwaBundle\Dto\FaviconOverride;
 use SpomkyLabs\PwaBundle\Dto\Favicons;
+use SpomkyLabs\PwaBundle\Dto\Theme;
 use SpomkyLabs\PwaBundle\ImageProcessor\Configuration;
 use SpomkyLabs\PwaBundle\ImageProcessor\ImageProcessorInterface;
 use function sprintf;
@@ -52,30 +54,28 @@ final class FaviconsCompiler implements FileCompilerInterface, CanLogInterface
 
         $faviconSources = [
             'light' => [
-                'asset' => $this->favicons->default->src,
+                'theme' => $this->favicons->default,
                 'media' => null,
             ],
         ];
 
         if ($this->favicons->dark !== null) {
             $faviconSources['dark'] = [
-                'asset' => $this->favicons->dark->src,
+                'theme' => $this->favicons->dark,
                 'media' => '(prefers-color-scheme: dark)',
             ];
         }
 
         $sizes = $this->getFaviconSizes();
 
+        // Gathered over both color schemes: an apple-touch-icon given a source of its own can come out
+        // identical for the two of them, and is then generated once, with the link of each scheme.
+        /** @var array<string, array{asset: string, configuration: Configuration, mimetype: string, fixedUrl: bool, links: list<array{rel: string, media: null|string}>}> $icons */
+        $icons = [];
         foreach ($faviconSources as $mode => $sourceInfo) {
-            $theme = $mode === 'light' ? $this->favicons->default : $this->favicons->dark;
-            if ($theme === null) {
-                continue;
-            }
-            $asset = $this->getFaviconAsset($sourceInfo['asset'], $theme->svgAttributes);
-            $hash = hash('xxh128', $asset);
+            $iconSource = $this->createIconSource($sourceInfo['theme']);
+            $appleTouchIconSource = $this->applyOverride($iconSource, $this->favicons->appleTouchIcon);
 
-            /** @var array<string, array{configuration: Configuration, mimetype: string, fixedUrl: bool, links: list<array{rel: string, media: null|string}>}> $icons */
-            $icons = [];
             foreach ($sizes as $size) {
                 // A fixed URL carries no content hash, so it cannot be declined per color scheme: the dark
                 // variant would be written over the light one under the very same name, and both links would
@@ -86,16 +86,17 @@ final class FaviconsCompiler implements FileCompilerInterface, CanLogInterface
                     continue;
                 }
 
+                $source = $size['rel'] === 'apple-touch-icon' ? $appleTouchIconSource : $iconSource;
                 $configuration = Configuration::create(
                     $size['width'],
                     $size['height'],
                     $size['format'],
-                    $theme->backgroundColor,
-                    $theme->borderRadius,
-                    $theme->imageScale,
+                    $source['theme']->backgroundColor,
+                    $source['theme']->borderRadius,
+                    $source['theme']->imageScale,
                     $this->favicons->monochrome
                 );
-                $completeHash = hash('xxh128', $hash . $configuration);
+                $completeHash = hash('xxh128', $source['hash'] . $configuration);
                 $filename = sprintf($size['url'], $size['width'], $size['height'], $completeHash);
                 $media = $hasFixedUrl ? null : $this->getColorSchemeMediaQuery($sourceInfo['media']);
 
@@ -103,6 +104,7 @@ final class FaviconsCompiler implements FileCompilerInterface, CanLogInterface
                 // as an apple-touch-icon and as an icon, for one identical configuration. Both links are
                 // wanted, the second copy of the bytes is not, so the links are gathered per file name.
                 $icons[$filename] ??= [
+                    'asset' => $source['asset'],
                     'configuration' => $configuration,
                     'mimetype' => $size['mimetype'],
                     'fixedUrl' => $hasFixedUrl,
@@ -113,17 +115,17 @@ final class FaviconsCompiler implements FileCompilerInterface, CanLogInterface
                     'media' => $media,
                 ];
             }
+        }
 
-            foreach ($icons as $filename => $icon) {
-                yield $filename => $this->processIcon(
-                    $asset,
-                    $filename,
-                    $icon['configuration'],
-                    $icon['mimetype'],
-                    $icon['links'],
-                    $icon['fixedUrl']
-                );
-            }
+        foreach ($icons as $filename => $icon) {
+            yield $filename => $this->processIcon(
+                $icon['asset'],
+                $filename,
+                $icon['configuration'],
+                $icon['mimetype'],
+                $icon['links'],
+                $icon['fixedUrl']
+            );
         }
 
         if ($this->favicons->tileColor !== null) {
@@ -159,6 +161,52 @@ final class FaviconsCompiler implements FileCompilerInterface, CanLogInterface
 
         // The default theme is the light one as soon as a dark theme is defined.
         return $schemeMedia ?? '(prefers-color-scheme: light)';
+    }
+
+    /**
+     * @return array{theme: Theme, asset: string, hash: string}
+     */
+    private function createIconSource(Theme $theme): array
+    {
+        $asset = $this->getFaviconAsset($theme->src, $theme->svgAttributes);
+
+        return [
+            'theme' => $theme,
+            'asset' => $asset,
+            'hash' => hash('xxh128', $asset),
+        ];
+    }
+
+    /**
+     * Gives the source a kind of favicon file is generated from when it is told to differ from its theme.
+     * Whatever the override leaves out, the source image included, is taken from that theme; the SVG
+     * attributes always are.
+     *
+     * @param array{theme: Theme, asset: string, hash: string} $source
+     *
+     * @return array{theme: Theme, asset: string, hash: string}
+     */
+    private function applyOverride(array $source, null|FaviconOverride $override): array
+    {
+        if ($override === null) {
+            return $source;
+        }
+
+        $theme = new Theme();
+        $theme->src = $override->src ?? $source['theme']->src;
+        $theme->backgroundColor = $override->backgroundColor ?? $source['theme']->backgroundColor;
+        $theme->borderRadius = $override->borderRadius ?? $source['theme']->borderRadius;
+        $theme->imageScale = $override->imageScale ?? $source['theme']->imageScale;
+        $theme->svgAttributes = $source['theme']->svgAttributes;
+
+        if ($override->src === null) {
+            return [
+                ...$source,
+                'theme' => $theme,
+            ];
+        }
+
+        return $this->createIconSource($theme);
     }
 
     /**

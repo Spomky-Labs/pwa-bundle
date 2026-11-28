@@ -80,6 +80,12 @@ return static function (DefinitionConfigurator $definition): void {
                 'The favicon source and parameters for the dark theme. Should only be used with "default".'
             )
         )
+        ->append(
+            getFaviconOverrideNode(
+                'apple_touch_icon',
+                'The apple-touch-icon parameters, when they shall differ from the other favicons: iOS shows this icon on the home screen and fills its transparent areas with black. Applies to the icon of every color scheme; a value left out is taken from the favicon of that color scheme.'
+            )
+        )
         ->scalarNode('src')
         ->defaultNull()
         ->setDeprecated(

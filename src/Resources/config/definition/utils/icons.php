@@ -203,3 +203,47 @@ function getFaviconNode(string $nodeName, string $info): ArrayNodeDefinition
 
     return $node;
 }
+
+/**
+ * The parameters one kind of favicon file may change. Unlike a theme, nothing is required: a value left out
+ * is taken from the theme the file is generated for.
+ */
+function getFaviconOverrideNode(string $nodeName, string $info): ArrayNodeDefinition
+{
+    $treeBuilder = new TreeBuilder($nodeName);
+    $node = $treeBuilder->getRootNode();
+    assert($node instanceof ArrayNodeDefinition);
+    $node
+        ->info($info)
+        ->children()
+        ->scalarNode('src')
+        ->defaultNull()
+        ->info(
+            'The path to the icon. Can be served by Asset Mapper, an absolute path or a Symfony UX Icon (if the bundle is installed). Falls back to the favicon of the color scheme the icon is generated for.'
+        )
+        ->example(['icon/logo.svg', '/path/to/my/logo.png', 'logos:pwa'])
+        ->end()
+        ->scalarNode('background_color')
+        ->defaultNull()
+        ->info(
+            'The background color of the icon. Falls back to the favicon one, then to the one declared in the Manifest section.'
+        )
+        ->example(['red', '#f5ef06'])
+        ->end()
+        ->integerNode('border_radius')
+        ->defaultNull()
+        ->min(1)
+        ->max(50)
+        ->info('The border radius of the icon. Falls back to the favicon one.')
+        ->end()
+        ->integerNode('image_scale')
+        ->defaultNull()
+        ->min(1)
+        ->max(100)
+        ->info('The scale of the icon. Falls back to the favicon one.')
+        ->end()
+        ->end()
+        ->end();
+
+    return $node;
+}

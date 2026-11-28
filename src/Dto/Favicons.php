@@ -14,6 +14,9 @@ final class Favicons
 
     public ?Theme $dark = null;
 
+    #[SerializedName('apple_touch_icon')]
+    public null|FaviconOverride $appleTouchIcon = null;
+
     #[SerializedName('safari_pinned_tab_color')]
     public null|string $safariPinnedTabColor = null;
 
