@@ -219,12 +219,15 @@ final class StartupImageTemplateTest extends KernelTestCase
 
     /**
      * The compilation is driven by hand rather than with expectException(), whose message assertion is
-     * spelled differently from one PHPUnit major to the next.
+     * spelled differently from one PHPUnit major to the next. The images are painted too, as a missing browser is
+     * only reported when one is needed: listing the files is what "pwa()" does on every page.
      */
     private function captureFailure(StartupImagesCompiler $compiler): null|RuntimeException
     {
         try {
-            iterator_to_array($compiler->getFiles());
+            foreach ($compiler->getFiles() as $file) {
+                $file->getData();
+            }
         } catch (RuntimeException $exception) {
             return $exception;
         }
