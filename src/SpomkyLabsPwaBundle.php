@@ -268,7 +268,6 @@ final class SpomkyLabsPwaBundle extends AbstractBundle
             }
             $theme['background_color'] ??= $favicon['background_color'] ?? $manifestConfig['background_color'] ?? null;
             $theme['border_radius'] ??= $favicon['border_radius'] ?? null;
-            $theme['image_scale'] ??= $favicon['image_scale'] ?? null;
             if (($theme['svg_attr'] ?? []) === []) {
                 $theme['svg_attr'] = $favicon['svg_attr'] ?? [];
             }

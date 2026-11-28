@@ -21,8 +21,10 @@ use SpomkyLabs\PwaBundle\SpomkyLabsPwaBundle;
 use SpomkyLabs\PwaBundle\StartupImage\DeviceCatalog;
 use SpomkyLabs\PwaBundle\StartupImage\IconStartupImageRenderer;
 use SpomkyLabs\PwaBundle\StartupImage\TemplateStartupImageRenderer;
+use function sprintf;
 use stdClass;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 
@@ -34,6 +36,9 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
  * The compiled images are pinned here, from the configuration down to what the image processor is asked
  * for: every URL, every tag, and the configuration handed to the processor for every image. An image scale
  * set on the favicons, which the startup images borrow everything else from, changes none of it.
+ *
+ * The digests were recorded while the startup image themes still accepted an "image_scale" of their own,
+ * which reached StartupImageTheme and was then discarded: the same digests with and without it.
  */
 final class StartupImageScaleTest extends KernelTestCase
 {
@@ -60,15 +65,11 @@ final class StartupImageScaleTest extends KernelTestCase
 
     /**
      * @param array<string, mixed> $favicons
-     * @param array<string, mixed> $startupImages
      */
     #[Test]
     #[DataProvider('configurations')]
-    public function theImageScaleLeavesTheStartupImagesUntouched(
-        array $favicons,
-        array $startupImages,
-        string $expected
-    ): void {
+    public function theImageScaleLeavesTheStartupImagesUntouched(array $favicons, string $expected): void
+    {
         $images = $this->compile([
             'favicons' => [
                 'enabled' => true,
@@ -76,16 +77,48 @@ final class StartupImageScaleTest extends KernelTestCase
             ],
             'startup_images' => [
                 'enabled' => true,
-                ...$startupImages,
             ],
         ]);
 
         static::assertSame($expected, hash('sha256', implode('', $images)));
     }
 
+    #[Test]
+    #[DataProvider('colorSchemes')]
+    public function aStartupImageThemeTakesNoImageScale(string $colorScheme): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(
+            sprintf('Unrecognized option "image_scale" under "pwa.startup_images.%s"', $colorScheme)
+        );
+
+        $this->compile([
+            'favicons' => [
+                'enabled' => true,
+                'default' => self::FAVICON,
+                'dark' => self::DARK_FAVICON,
+            ],
+            'startup_images' => [
+                'enabled' => true,
+                $colorScheme => [
+                    'image_scale' => 80,
+                ],
+            ],
+        ]);
+    }
+
     /**
-     * What the digests above stand for, on the first image of the catalog: the 13-inch iPad Air in
-     * portrait. The scale is the one computed from its diagonal, the border radius the one of the favicon.
+     * @return iterable<string, array{string}>
+     */
+    public static function colorSchemes(): iterable
+    {
+        yield 'default' => ['default'];
+        yield 'dark' => ['dark'];
+    }
+
+    /**
+     * What the digests above stand for, on the first image of the catalog: the 13-inch iPad Pro (M4)
+     * in portrait. The scale is the one computed from its diagonal, the border radius the one of the favicon.
      */
     #[Test]
     public function theScaleOfAStartupImageIsComputedFromTheScreen(): void
@@ -110,30 +143,23 @@ final class StartupImageScaleTest extends KernelTestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, array<string, mixed>, string}>
+     * @return iterable<string, array{array<string, mixed>, string}>
      */
     public static function configurations(): iterable
     {
         yield 'light, no scale' => [[
             'default' => self::FAVICON,
-        ], [], self::LIGHT];
+        ], self::LIGHT];
         yield 'light, favicon scale' => [[
             'default' => [
                 ...self::FAVICON,
                 'image_scale' => 50,
             ],
-        ], [], self::LIGHT];
-        yield 'light, startup image scale' => [[
-            'default' => self::FAVICON,
-        ], [
-            'default' => [
-                'image_scale' => 80,
-            ],
         ], self::LIGHT];
         yield 'light and dark, no scale' => [[
             'default' => self::FAVICON,
             'dark' => self::DARK_FAVICON,
-        ], [], self::LIGHT_AND_DARK];
+        ], self::LIGHT_AND_DARK];
         yield 'light and dark, favicon scales' => [[
             'default' => [
                 ...self::FAVICON,
@@ -142,17 +168,6 @@ final class StartupImageScaleTest extends KernelTestCase
             'dark' => [
                 ...self::DARK_FAVICON,
                 'image_scale' => 60,
-            ],
-        ], [], self::LIGHT_AND_DARK];
-        yield 'light and dark, startup image scales' => [[
-            'default' => self::FAVICON,
-            'dark' => self::DARK_FAVICON,
-        ], [
-            'default' => [
-                'image_scale' => 80,
-            ],
-            'dark' => [
-                'image_scale' => 20,
             ],
         ], self::LIGHT_AND_DARK];
     }
