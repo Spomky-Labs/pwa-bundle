@@ -12,6 +12,7 @@ use function is_string;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use SpomkyLabs\PwaBundle\Dto\ServiceWorker;
+use SpomkyLabs\PwaBundle\Dto\WorkboxConfig;
 use SpomkyLabs\PwaBundle\ServiceWorkerRule\ServiceWorkerRuleInterface;
 use function sprintf;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
@@ -48,7 +49,9 @@ final class ServiceWorkerCompiler implements FileCompilerInterface, CanLogInterf
         $serviceWorkerPublicUrl = $this->serviceWorker->dest;
         $this->serviceWorkerPublicUrl = '/' . trim($serviceWorkerPublicUrl, '/');
         if ($this->serviceWorker->enabled && $this->serviceWorker->workbox->enabled) {
-            $this->workboxVersion = $this->serviceWorker->workbox->config->version;
+            // The files served from the application are always the bundled ones. A version pinned before 1.6.0,
+            // when 7.0.0 and 7.3.0 were bundled too, is only honoured by the CDN: its files are gone.
+            $this->workboxVersion = WorkboxConfig::BUNDLED_VERSION;
             $this->workboxPublicUrl = '/' . trim($this->serviceWorker->workbox->config->workboxPublicUrl, '/');
             $this->idbPublicUrl = '/' . trim($this->serviceWorker->workbox->indexDBPublicUrl, '/');
         } else {
@@ -144,6 +147,16 @@ final class ServiceWorkerCompiler implements FileCompilerInterface, CanLogInterf
         }
         if ($this->serviceWorker->workbox->config->useCDN) {
             return [];
+        }
+        $pinnedVersion = $this->serviceWorker->workbox->config->version;
+        if ($pinnedVersion !== WorkboxConfig::BUNDLED_VERSION) {
+            $this->logger->warning(
+                'The Workbox version "{pinned}" is ignored: only the bundled version "{bundled}" can be served from the application. Remove the "version" option from the Workbox configuration.',
+                [
+                    'pinned' => $pinnedVersion,
+                    'bundled' => WorkboxConfig::BUNDLED_VERSION,
+                ]
+            );
         }
         $fileLocator = new FileLocator(__DIR__ . '/../Resources');
         $resourcePath = $fileLocator->locate(sprintf('workbox-v%s', $this->workboxVersion));
