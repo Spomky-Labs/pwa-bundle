@@ -20,12 +20,6 @@ final class StartupImageTheme
     public null|int $borderRadius = null;
 
     /**
-     * @var int<1, 100>|null
-     */
-    #[SerializedName('image_scale')]
-    public null|int $imageScale = null;
-
-    /**
      * @var array<string, bool|string>
      */
     #[SerializedName('svg_attr')]
