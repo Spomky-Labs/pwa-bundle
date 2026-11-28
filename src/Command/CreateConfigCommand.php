@@ -408,6 +408,11 @@ final class CreateConfigCommand extends Command
                     'background_color' => $backgroundColor,
                 ],
             ];
+            // The favicons generate the iOS startup images unless told otherwise, a default that is deprecated
+            // and goes away in 2.0.0. Writing the choice keeps the startup images without reporting it.
+            $configuration['startup_images'] = [
+                'enabled' => true,
+            ];
         }
 
         if ($serviceWorker) {
