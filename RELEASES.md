@@ -2,7 +2,5 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-|---------| ------------------ |
-| 1.5.x   | :white_check_mark: |
-| < 1.5.x | :x:                |
+The maintained versions, and until when each one receives bug and security fixes, are listed on the
+[roadmap](https://docs.spomky-labs.com/roadmap/#calendar).

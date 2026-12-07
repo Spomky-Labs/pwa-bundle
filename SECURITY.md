@@ -5,8 +5,8 @@ We has adopted this security disclosure and response policy to ensure we respons
 
 ## Supported Versions
 
-The maintained branches and what each one receives are listed in a single place, [RELEASES.md](RELEASES.md#supported-versions),
-so that this file cannot drift away from it.
+The maintained versions, and until when each one receives bug and security fixes, are listed on the
+[roadmap](https://docs.spomky-labs.com/roadmap/#calendar).
 
 ## Reporting a Vulnerability - Private Disclosure Process
 
