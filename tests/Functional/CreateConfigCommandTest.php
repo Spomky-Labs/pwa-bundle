@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SpomkyLabs\PwaBundle\Tests\Functional;
 
 use PHPUnit\Framework\Attributes\Test;
+use SpomkyLabs\PwaBundle\Command\CreateConfigCommand;
 use SpomkyLabs\PwaBundle\SpomkyLabsPwaBundle;
 use function sprintf;
 use Symfony\Component\Config\Definition\Configuration;
@@ -12,6 +13,7 @@ use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -173,37 +175,276 @@ final class CreateConfigCommandTest extends AbstractPwaTestCase
     }
 
     #[Test]
-    public function theServiceWorkerSourceFileIsCreated(): void
+    public function onlyTheConfigurationFileIsWrittenByDefault(): void
     {
         // Given
-        $commandTester = $this->createCommandTester();
-        $path = $this->configurationPath();
-        $serviceWorkerPath = sprintf('%s/assets/pwa-test-sw.js', self::$kernel->getProjectDir());
-        $filesystem = $this->filesystem();
-        $filesystem->remove($serviceWorkerPath);
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
 
-        try {
-            // When
-            $commandTester->execute([
-                '--path' => $path,
-                '--name' => 'HackerNews PWA',
-                '--serviceworker' => true,
-                '--serviceworker-src' => 'pwa-test-sw.js',
-            ], [
-                'interactive' => false,
-            ]);
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+        ], [
+            'interactive' => false,
+        ]);
 
-            // Then
-            $commandTester->assertCommandIsSuccessful();
-            static::assertSame([
-                'enabled' => true,
-                'src' => 'pwa-test-sw.js',
-            ], $this->loadConfiguration($path)['serviceworker']);
-            static::assertFileExists($serviceWorkerPath);
-            static::assertSame('', file_get_contents($serviceWorkerPath));
-        } finally {
-            $filesystem->remove($serviceWorkerPath);
-        }
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertTrue($this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))['serviceworker']['enabled'] ?? false);
+        static::assertSame(['config/packages/pwa.yaml'], $this->filesIn($projectDir));
+    }
+
+    #[Test]
+    public function theServiceWorkerSourceFileIsNotCreated(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+            '--serviceworker-src' => 'custom/sw.js',
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertSame(['config/packages/pwa.yaml'], $this->filesIn($projectDir));
+    }
+
+    #[Test]
+    public function noServiceWorkerSourceIsWrittenWhenNoneIsGiven(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertSame([
+            'enabled' => true,
+        ], $this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))['serviceworker']);
+    }
+
+    #[Test]
+    public function theServiceWorkerSourceIsOptionalWhenAskedInteractively(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+        $commandTester->setInputs([
+            'HackerNews PWA',
+            'HackerNews',
+            '',
+            '/',
+            'standalone',
+            '#ffffff',
+            '#ffffff',
+            '', // No source image
+            'yes', // Service worker enabled
+            '', // No script of the application appended to the generated service worker
+        ]);
+
+        // When
+        $commandTester->execute([]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertSame([
+            'enabled' => true,
+        ], $this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))['serviceworker']);
+        static::assertSame(['config/packages/pwa.yaml'], $this->filesIn($projectDir));
+    }
+
+    #[Test]
+    public function noServiceWorkerSourceFileIsAnnounced(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+            '--serviceworker-src' => 'sw.js',
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        $display = (string) preg_replace('/\s+/', ' ', $commandTester->getDisplay());
+        static::assertStringNotContainsString('service worker file', $display);
+        static::assertStringNotContainsString('populated by the bundle', $display);
+    }
+
+    #[Test]
+    public function anExplicitServiceWorkerSourceIsWritten(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+            '--serviceworker-src' => 'pwa-test-sw.js',
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertSame([
+            'enabled' => true,
+            'src' => 'pwa-test-sw.js',
+        ], $this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))['serviceworker']);
+    }
+
+    #[Test]
+    public function anExplicitServiceWorkerSourceIsWrittenWhenAskedInteractively(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+        $commandTester->setInputs([
+            'HackerNews PWA',
+            'HackerNews',
+            '',
+            '/',
+            'standalone',
+            '#ffffff',
+            '#ffffff',
+            '', // No source image
+            'yes', // Service worker enabled
+            'custom-sw.js',
+        ]);
+
+        // When
+        $commandTester->execute([]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertSame([
+            'enabled' => true,
+            'src' => 'custom-sw.js',
+        ], $this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))['serviceworker']);
+    }
+
+    #[Test]
+    public function theServiceWorkerSourceIsIgnoredWithoutTheServiceWorker(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--no-serviceworker' => true,
+            '--serviceworker-src' => 'sw.js',
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertArrayNotHasKey(
+            'serviceworker',
+            $this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))
+        );
+        static::assertSame(['config/packages/pwa.yaml'], $this->filesIn($projectDir));
+    }
+
+    #[Test]
+    public function theServiceWorkerSourceIsPrintedOnDryRun(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+            '--serviceworker-src' => 'sw.js',
+            '--dry-run' => true,
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        $configuration = Yaml::parse($commandTester->getDisplay());
+        static::assertIsArray($configuration);
+        static::assertSame([
+            'enabled' => true,
+            'src' => 'sw.js',
+        ], $configuration['pwa']['serviceworker'] ?? null);
+        static::assertSame([], $this->filesIn($projectDir));
+    }
+
+    #[Test]
+    public function anExistingServiceWorkerSourceFileIsLeftUntouched(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+        $script = "self.addEventListener('push', () => {});\n";
+        $this->filesystem()
+            ->dumpFile($projectDir . '/assets/sw.js', $script);
+
+        // When
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+            '--serviceworker-src' => 'sw.js',
+        ], [
+            'interactive' => false,
+        ]);
+
+        // Then
+        $commandTester->assertCommandIsSuccessful();
+        static::assertSame('sw.js', $this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))['serviceworker']['src'] ?? null);
+        static::assertStringEqualsFile($projectDir . '/assets/sw.js', $script);
+        static::assertSame(['assets/sw.js', 'config/packages/pwa.yaml'], $this->filesIn($projectDir));
+    }
+
+    #[Test]
+    public function theGeneratedServiceWorkerConfigurationIsValid(): void
+    {
+        // Given
+        $projectDir = $this->projectDirectory();
+        $commandTester = $this->createCommandTesterIn($projectDir);
+        $commandTester->execute([
+            '--name' => 'HackerNews PWA',
+            '--serviceworker' => true,
+        ], [
+            'interactive' => false,
+        ]);
+
+        // When
+        $processedConfiguration = (new Processor())->processConfiguration(
+            new Configuration(new SpomkyLabsPwaBundle(), null, 'pwa'),
+            [$this->loadConfiguration($this->defaultConfigurationPathIn($projectDir))]
+        );
+
+        // Then
+        static::assertTrue($processedConfiguration['serviceworker']['enabled']);
+        static::assertSame('/sw.js', $processedConfiguration['serviceworker']['dest']);
     }
 
     #[Test]
@@ -348,6 +589,41 @@ final class CreateConfigCommandTest extends AbstractPwaTestCase
     private function createCommandTester(): CommandTester
     {
         return new CommandTester(self::$application->find('pwa:create:config'));
+    }
+
+    /**
+     * The command bound to a project directory of its own, so that a test can tell every file the command writes.
+     */
+    private function createCommandTesterIn(string $projectDir): CommandTester
+    {
+        return new CommandTester(new CreateConfigCommand(new Filesystem(), $projectDir));
+    }
+
+    private function projectDirectory(): string
+    {
+        return sprintf('%s/samples/project', self::$kernel->getCacheDir());
+    }
+
+    private function defaultConfigurationPathIn(string $projectDir): string
+    {
+        return $projectDir . '/config/packages/pwa.yaml';
+    }
+
+    /**
+     * @return array<int, string> The files in the directory, relative to it and sorted
+     */
+    private function filesIn(string $directory): array
+    {
+        if (! is_dir($directory)) {
+            return [];
+        }
+        $files = [];
+        foreach (Finder::create()->files()->ignoreDotFiles(false)->in($directory) as $file) {
+            $files[] = $file->getRelativePathname();
+        }
+        sort($files);
+
+        return $files;
     }
 
     private function configurationPath(): string
