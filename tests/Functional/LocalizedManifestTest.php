@@ -349,6 +349,57 @@ final class LocalizedManifestTest extends TestCase
         static::assertSame("L'agenda de l'app", $manifests['/site.fr.webmanifest']['shortcuts'][0]['name']);
     }
 
+    #[Test]
+    public function eachLocalizedFileGivesItsLocaleOnlyToTheRoutesThatUseIt(): void
+    {
+        // Given
+        $manifests = $this->compile('route_locale_files', [
+            'public_url' => '/site.{locale}.webmanifest',
+            'start_url' => 'homepage',
+            'shortcuts' => [
+                [
+                    'name' => 'pwa.shortcuts.agenda',
+                    'url' => 'privacy_policy',
+                ],
+                [
+                    'name' => 'pwa.shortcuts.agenda',
+                    'url' => 'offline_page',
+                ],
+            ],
+        ]);
+
+        // Then
+        static::assertCount(4, $manifests);
+        foreach ($manifests as $manifest) {
+            static::assertSame('/homepage', $manifest['start_url']);
+            static::assertSame('/privacy-policy', $manifest['shortcuts'][0]['url']);
+        }
+        static::assertSame('/en/offline', $manifests['/site.en.webmanifest']['shortcuts'][1]['url']);
+        static::assertSame('/fr/offline', $manifests['/site.fr.webmanifest']['shortcuts'][1]['url']);
+        static::assertSame('/de/offline', $manifests['/site.de.webmanifest']['shortcuts'][1]['url']);
+    }
+
+    #[Test]
+    public function theInlineStrategyGivesTheDefaultLocaleOnlyToTheRoutesThatUseIt(): void
+    {
+        // Given
+        $manifests = $this->compile('route_locale_inline', [
+            'localization_strategy' => 'inline',
+            'start_url' => 'homepage',
+            'shortcuts' => [
+                [
+                    'name' => 'pwa.shortcuts.agenda',
+                    'url' => 'offline_page',
+                ],
+            ],
+        ]);
+
+        // Then
+        $manifest = $manifests['/site.webmanifest'];
+        static::assertSame('/homepage', $manifest['start_url']);
+        static::assertSame('/en/offline', $manifest['shortcuts'][0]['url']);
+    }
+
     /**
      * @param array<string, mixed> $manifestConfig
      * @param array<string, mixed> $bundleConfig
