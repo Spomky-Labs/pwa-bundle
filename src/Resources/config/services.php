@@ -87,6 +87,8 @@ return static function (ContainerConfigurator $configurator): void {
     $container->set(ManifestBuilder::class)
         ->args([
             '$config' => param('spomky_labs_pwa.manifest.config'),
+            '$cache' => service('spomky_labs_pwa.cache')
+                ->nullOnInvalid(),
         ])
     ;
     $container->set(ManifestCompiler::class);
@@ -106,6 +108,8 @@ return static function (ContainerConfigurator $configurator): void {
     $container->set(FaviconsBuilder::class)
         ->args([
             '$config' => param('spomky_labs_pwa.favicons.config'),
+            '$cache' => service('spomky_labs_pwa.cache')
+                ->nullOnInvalid(),
         ])
     ;
     $container->set(FaviconsCompiler::class);
@@ -148,6 +152,8 @@ return static function (ContainerConfigurator $configurator): void {
     $container->set(ServiceWorkerBuilder::class)
         ->args([
             '$config' => param('spomky_labs_pwa.sw.config'),
+            '$cache' => service('spomky_labs_pwa.cache')
+                ->nullOnInvalid(),
         ])
     ;
     $container->set(ServiceWorkerCompiler::class);

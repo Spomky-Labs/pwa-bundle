@@ -20,6 +20,7 @@ use SpomkyLabs\PwaBundle\ImageProcessor\ImagickImageProcessor;
 use function sprintf;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -65,6 +66,7 @@ final class SpomkyLabsPwaBundle extends AbstractBundle
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $container->import('Resources/config/services.php');
+        $this->registerConfigurationCache($builder);
 
         /** @var string|null $imageProcessor */
         $imageProcessor = $config['image_processor'];
@@ -177,6 +179,27 @@ final class SpomkyLabsPwaBundle extends AbstractBundle
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $this->setAssetMapperPath($builder);
+    }
+
+    /**
+     * The manifest, favicons and service worker builders keep what they denormalize in a pool derived from
+     * cache.system (see Service\ConfigurationCache). It lives in the kernel cache directory, so cache:clear empties it,
+     * and "cache:pool:clear spomky_labs_pwa.cache" empties it alone. FrameworkBundle defines cache.system: without it,
+     * the builders denormalize their configuration on every request, as before.
+     */
+    private function registerConfigurationCache(ContainerBuilder $builder): void
+    {
+        $bundles = $builder->hasParameter('kernel.bundles') ? $builder->getParameter('kernel.bundles') : [];
+        if (! is_array($bundles) || ! isset($bundles['FrameworkBundle'])) {
+            return;
+        }
+
+        $builder->setDefinition(
+            'spomky_labs_pwa.cache',
+            (new ChildDefinition('cache.system'))
+                ->setPublic(false)
+                ->addTag('cache.pool')
+        );
     }
 
     /**
