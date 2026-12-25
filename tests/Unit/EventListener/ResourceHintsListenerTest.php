@@ -258,6 +258,36 @@ final class ResourceHintsListenerTest extends TestCase
     }
 
     #[Test]
+    public function itDoesNotRepeatALinkAlreadyThere(): void
+    {
+        // Given
+        $hints = new ResourceHints();
+        $hints->enabled = true;
+        $hints->autoPreconnect = false;
+        $hints->preconnect = ['https://api.example.com'];
+
+        $listener = $this->createListener($hints, [
+            'enabled' => true,
+        ]);
+
+        $sameLink = (new Link(Link::REL_PRECONNECT, 'https://api.example.com'))
+            ->withAttribute('crossorigin', true);
+        $otherLink = (new Link(Link::REL_PRECONNECT, 'https://api.example.com'))
+            ->withAttribute('crossorigin', 'use-credentials');
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+        $request->attributes->set('_links', new GenericLinkProvider([$sameLink, $otherLink]));
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        $linkProvider = $request->attributes->get('_links');
+        static::assertInstanceOf(GenericLinkProvider::class, $linkProvider);
+        static::assertSame([$sameLink, $otherLink], $linkProvider->getLinks());
+    }
+
+    #[Test]
     public function itHasLowerPriorityThanEarlyHintsListener(): void
     {
         // ResourceHintsListener should run after EarlyHintsListener (priority 100)
