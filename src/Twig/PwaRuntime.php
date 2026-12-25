@@ -18,6 +18,8 @@ use SpomkyLabs\PwaBundle\Service\Data;
 use SpomkyLabs\PwaBundle\Service\FaviconsBuilder;
 use SpomkyLabs\PwaBundle\Service\FaviconsCompiler;
 use SpomkyLabs\PwaBundle\Service\ManifestBuilder;
+use SpomkyLabs\PwaBundle\Service\ManifestLink;
+use SpomkyLabs\PwaBundle\Service\RequestLinks;
 use SpomkyLabs\PwaBundle\Service\ResourceHintsBuilder;
 use SpomkyLabs\PwaBundle\Service\SpeculationRulesBuilder;
 use SpomkyLabs\PwaBundle\Service\StartupImagesCompiler;
@@ -25,7 +27,6 @@ use function sprintf;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\WebLink\GenericLinkProvider;
 
 final readonly class PwaRuntime
 {
@@ -86,22 +87,19 @@ final readonly class PwaRuntime
 
     private function injectManifestFile(string $output, null|string $locale): string
     {
-        $locale = $this->getLocale($locale);
-        $manifestPublicUrl = $locale === null ? $this->manifestPublicUrl : str_replace(
-            '{locale}',
-            $locale,
-            $this->manifestPublicUrl
+        $url = ManifestLink::href(
+            $this->manifestPublicUrl,
+            $this->getLocale($locale),
+            $this->assetMapper,
+            $this->basePathResolver
         );
-        $url = $this->basePathResolver->prefix(
-            $this->assetMapper->getPublicPath($manifestPublicUrl) ?? $manifestPublicUrl
-        );
-        if ($this->manifest->useCredentials) {
-            $useCredentials = ' crossorigin="use-credentials"';
-        } else {
-            $useCredentials = ' crossorigin="anonymous"';
-        }
 
-        return $output . sprintf('%s<link rel="manifest" href="%s"%s>', PHP_EOL, $url, $useCredentials);
+        return $output . sprintf(
+            '%s<link rel="manifest" href="%s" crossorigin="%s">',
+            PHP_EOL,
+            $url,
+            ManifestLink::crossOrigin($this->manifest)
+        );
     }
 
     private function injectThemeColor(string $output, bool $themeColor): string
@@ -359,16 +357,7 @@ SERVICE_WORKER;
             return;
         }
 
-        $linkProvider = $request->attributes->get('_links');
-        if (! $linkProvider instanceof GenericLinkProvider) {
-            $linkProvider = new GenericLinkProvider();
-        }
-
-        foreach ($links as $link) {
-            $linkProvider = $linkProvider->withLink($link);
-        }
-
-        $request->attributes->set('_links', $linkProvider);
+        RequestLinks::add($request, $links);
     }
 
     private function injectSpeculationRules(string $output, bool $injectSpeculationRules): string
