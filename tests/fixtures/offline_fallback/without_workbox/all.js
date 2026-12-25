@@ -6,6 +6,9 @@ self.addEventListener('install', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method !== 'GET') {
+    return;
+  }
   const fallbacks = {"pageFallback":"/offline.html","imageFallback":"/images/offline.svg","fontFallback":"/fonts/offline.woff2"};
   const pageFallbacks = [{"page":"/fr/offline","match":"^https?://[^/]+/fr(/|$)"},{"page":"/de/offline","match":"^https?://[^/]+/de(/|$)"}];
   let fallback;
@@ -19,5 +22,11 @@ self.addEventListener('fetch', (event) => {
   if (!fallback) {
     return;
   }
-  event.respondWith(fetch(request).catch(async () => (await caches.match(fallback, { cacheName: "offline" })) ?? Response.error()));
+  event.respondWith((async () => {
+    try {
+      return (await event.preloadResponse) ?? (await fetch(request));
+    } catch {
+      return (await caches.match(fallback, { cacheName: "offline" })) ?? Response.error();
+    }
+  })());
 });

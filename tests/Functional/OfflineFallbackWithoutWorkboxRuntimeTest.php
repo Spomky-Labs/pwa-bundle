@@ -84,6 +84,38 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
             'destination' => '',
             'online' => true,
         ],
+        [
+            'name' => 'online form submission',
+            'url' => 'https://example.com/fr/products?page=2',
+            'mode' => 'navigate',
+            'destination' => 'document',
+            'online' => true,
+            'method' => 'POST',
+        ],
+        [
+            'name' => 'offline form submission',
+            'url' => 'https://example.com/fr/products?page=2',
+            'mode' => 'navigate',
+            'destination' => 'document',
+            'online' => false,
+            'method' => 'POST',
+        ],
+        [
+            'name' => 'online navigation with a preload response',
+            'url' => 'https://example.com/fr/orders',
+            'mode' => 'navigate',
+            'destination' => 'document',
+            'online' => true,
+            'preload' => 'response',
+        ],
+        [
+            'name' => 'offline navigation with a failed preload',
+            'url' => 'https://example.com/fr/orders',
+            'mode' => 'navigate',
+            'destination' => 'document',
+            'online' => false,
+            'preload' => 'error',
+        ],
     ];
 
     #[Test]
@@ -103,6 +135,12 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
         static::assertTrue($result['install']['skippedWaiting']);
     }
 
+    /**
+     * Without navigation preload, the preload response of the event is undefined: the worker requests the
+     * navigation itself.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/546
+     */
     #[Test]
     public function anOnlineNavigationGetsTheNetworkResponse(): void
     {
@@ -115,6 +153,7 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
             'body' => 'network https://example.com/fr/products',
             'type' => 'basic',
             'reachedApplication' => false,
+            'fetched' => ['https://example.com/fr/products'],
         ], $result['requests']['online navigation']);
     }
 
@@ -154,8 +193,105 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
                 'body' => null,
                 'type' => null,
                 'reachedApplication' => true,
+                'fetched' => [],
             ], $requests[$name], $name);
         }
+    }
+
+    /**
+     * Only GET requests are answered, as with Workbox, whose default handler is registered for GET. A form
+     * submission is a navigation too: it is left to the application and to the browser, online and offline, and
+     * the offline page never answers it.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/545
+     */
+    #[Test]
+    public function aNavigationThatIsNotAGetRequestIsLeftToTheApplication(): void
+    {
+        // When
+        $requests = $this->runWorker(self::REQUESTS)['requests'];
+
+        // Then
+        $leftToTheApplication = [
+            'answered' => false,
+            'body' => null,
+            'type' => null,
+            'reachedApplication' => true,
+            'fetched' => [],
+        ];
+        static::assertSame([
+            'online form submission' => $leftToTheApplication,
+            'offline form submission' => $leftToTheApplication,
+        ], [
+            'online form submission' => $requests['online form submission'],
+            'offline form submission' => $requests['offline form submission'],
+        ]);
+    }
+
+    /**
+     * The GET navigation to the URL the form is submitted to still gets its page offline, after the network was
+     * tried.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/545
+     */
+    #[Test]
+    public function anOfflineGetNavigationStillGetsItsPageAfterTheNetworkFailed(): void
+    {
+        // When
+        $requests = $this->runWorker(self::REQUESTS)['requests'];
+
+        // Then
+        static::assertSame([
+            'answered' => true,
+            'body' => 'cached /fr/offline',
+            'type' => 'basic',
+            'reachedApplication' => false,
+            'fetched' => ['https://example.com/fr/products?page=2'],
+        ], $requests['offline navigation in French']);
+    }
+
+    /**
+     * When the registration has navigation preload enabled, the browser has already requested the navigation: its
+     * response is used, and the navigation is not requested a second time.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/546
+     */
+    #[Test]
+    public function aNavigationIsAnsweredWithItsPreloadResponse(): void
+    {
+        // When
+        $requests = $this->runWorker(self::REQUESTS)['requests'];
+
+        // Then
+        static::assertSame([
+            'answered' => true,
+            'body' => 'preload https://example.com/fr/orders',
+            'type' => 'basic',
+            'reachedApplication' => false,
+            'fetched' => [],
+        ], $requests['online navigation with a preload response']);
+    }
+
+    /**
+     * A failed preload is a failed request to the network, as with Workbox, which awaits the preload response and
+     * serves the fallback when it is rejected: the page is served without requesting the navigation again.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/546
+     */
+    #[Test]
+    public function aNavigationWhosePreloadFailedGetsItsPage(): void
+    {
+        // When
+        $requests = $this->runWorker(self::REQUESTS)['requests'];
+
+        // Then
+        static::assertSame([
+            'answered' => true,
+            'body' => 'cached /fr/offline',
+            'type' => 'basic',
+            'reachedApplication' => false,
+            'fetched' => [],
+        ], $requests['offline navigation with a failed preload']);
     }
 
     /**
@@ -180,6 +316,7 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
             'body' => null,
             'type' => null,
             'reachedApplication' => true,
+            'fetched' => [],
         ], $requests['offline navigation in another language']);
         static::assertFalse($requests['offline image']['answered']);
         static::assertTrue($requests['offline image']['reachedApplication']);
@@ -201,14 +338,15 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
             'body' => null,
             'type' => 'error',
             'reachedApplication' => false,
+            'fetched' => ['https://example.com/fr/products?page=2'],
         ], $requests['offline navigation in French']);
     }
 
     /**
-     * @param list<array{name: string, url: string, mode: string, destination: string, online: bool}> $requests
+     * @param list<array{name: string, url: string, mode: string, destination: string, online: bool, method?: string, preload?: string}> $requests
      * @param null|callable(ServiceWorkerBuilder): void $configure
      *
-     * @return array{install: array{caches: array<string, list<string>>, fetched: list<array{url: string, cache: string}>, skippedWaiting: bool}, requests: array<string, array{answered: bool, body: null|string, type: null|string, reachedApplication: bool}>}
+     * @return array{install: array{caches: array<string, list<string>>, fetched: list<array{url: string, cache: string}>, skippedWaiting: bool}, requests: array<string, array{answered: bool, body: null|string, type: null|string, reachedApplication: bool, fetched: list<string>}>}
      */
     private function runWorker(array $requests, null|callable $configure = null, bool $install = true): array
     {
@@ -243,7 +381,7 @@ final class OfflineFallbackWithoutWorkboxRuntimeTest extends KernelTestCase
             unlink($file);
         }
 
-        /** @var array{install: array{caches: array<string, list<string>>, fetched: list<array{url: string, cache: string}>, skippedWaiting: bool}, requests: array<string, array{answered: bool, body: null|string, type: null|string, reachedApplication: bool}>} $result */
+        /** @var array{install: array{caches: array<string, list<string>>, fetched: list<array{url: string, cache: string}>, skippedWaiting: bool}, requests: array<string, array{answered: bool, body: null|string, type: null|string, reachedApplication: bool, fetched: list<string>}>} $result */
         $result = json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR);
 
         return $result;
