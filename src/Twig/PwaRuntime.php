@@ -18,6 +18,7 @@ use SpomkyLabs\PwaBundle\Service\Data;
 use SpomkyLabs\PwaBundle\Service\FaviconsBuilder;
 use SpomkyLabs\PwaBundle\Service\FaviconsCompiler;
 use SpomkyLabs\PwaBundle\Service\ManifestBuilder;
+use SpomkyLabs\PwaBundle\Service\ManifestLink;
 use SpomkyLabs\PwaBundle\Service\RequestLinks;
 use SpomkyLabs\PwaBundle\Service\ResourceHintsBuilder;
 use SpomkyLabs\PwaBundle\Service\SpeculationRulesBuilder;
@@ -86,22 +87,19 @@ final readonly class PwaRuntime
 
     private function injectManifestFile(string $output, null|string $locale): string
     {
-        $locale = $this->getLocale($locale);
-        $manifestPublicUrl = $locale === null ? $this->manifestPublicUrl : str_replace(
-            '{locale}',
-            $locale,
-            $this->manifestPublicUrl
+        $url = ManifestLink::href(
+            $this->manifestPublicUrl,
+            $this->getLocale($locale),
+            $this->assetMapper,
+            $this->basePathResolver
         );
-        $url = $this->basePathResolver->prefix(
-            $this->assetMapper->getPublicPath($manifestPublicUrl) ?? $manifestPublicUrl
-        );
-        if ($this->manifest->useCredentials) {
-            $useCredentials = ' crossorigin="use-credentials"';
-        } else {
-            $useCredentials = ' crossorigin="anonymous"';
-        }
 
-        return $output . sprintf('%s<link rel="manifest" href="%s"%s>', PHP_EOL, $url, $useCredentials);
+        return $output . sprintf(
+            '%s<link rel="manifest" href="%s" crossorigin="%s">',
+            PHP_EOL,
+            $url,
+            ManifestLink::crossOrigin($this->manifest)
+        );
     }
 
     private function injectThemeColor(string $output, bool $themeColor): string

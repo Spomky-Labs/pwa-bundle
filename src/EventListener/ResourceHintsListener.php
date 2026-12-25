@@ -16,11 +16,13 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  * responses with preconnect, dns-prefetch, and preload hints before the main
  * response is ready.
  *
- * The bundle registers this listener only when resource hints are enabled.
+ * The bundle registers this listener only when resource hints are enabled. It runs
+ * right after EarlyHintsListener, so that the hints keep their order in the "Link"
+ * header.
  *
  * @see https://developer.chrome.com/docs/web-platform/early-hints
  */
-#[AsEventListener(event: 'kernel.request', priority: 99)]
+#[AsEventListener(event: 'kernel.request', priority: 13)]
 final readonly class ResourceHintsListener
 {
     public function __construct(

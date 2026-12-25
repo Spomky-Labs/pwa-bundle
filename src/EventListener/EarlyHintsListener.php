@@ -6,9 +6,12 @@ namespace SpomkyLabs\PwaBundle\EventListener;
 
 use SpomkyLabs\PwaBundle\Service\BasePathResolver;
 use SpomkyLabs\PwaBundle\Service\ManifestBuilder;
+use SpomkyLabs\PwaBundle\Service\ManifestLink;
 use SpomkyLabs\PwaBundle\Service\RequestLinks;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\WebLink\Link;
 
@@ -24,9 +27,16 @@ use Symfony\Component\WebLink\Link;
  * the constructor. The bundle registers this listener only when early hints are
  * enabled.
  *
+ * The manifest is preloaded with the URL and the credentials mode of the link the
+ * pwa() Twig function renders (see ManifestLink), as a browser uses a preload only
+ * for the request it matches. Its "{locale}" placeholder is replaced with the
+ * locale of the request: the listener runs after the locale listener of
+ * HttpKernel (priority 16), which sets the locale of the route. The "Link" header
+ * is written on the response anyway, so running later costs nothing.
+ *
  * @see https://symfony.com/blog/new-in-symfony-6-3-early-hints
  */
-#[AsEventListener(event: 'kernel.request', priority: 100)]
+#[AsEventListener(event: 'kernel.request', priority: 14)]
 final readonly class EarlyHintsListener
 {
     /**
@@ -39,6 +49,7 @@ final readonly class EarlyHintsListener
         #[Autowire(param: 'spomky_labs_pwa.manifest.public_url')]
         private string $manifestPublicUrl,
         private BasePathResolver $basePathResolver,
+        private null|AssetMapperInterface $assetMapper = null,
     ) {
     }
 
@@ -60,7 +71,7 @@ final readonly class EarlyHintsListener
             return;
         }
 
-        $links = $this->collectLinks();
+        $links = $this->collectLinks($request);
         if ($links === []) {
             return;
         }
@@ -71,7 +82,7 @@ final readonly class EarlyHintsListener
     /**
      * @return array<Link>
      */
-    private function collectLinks(): array
+    private function collectLinks(Request $request): array
     {
         $preloadManifest = (bool) ($this->config['preload_manifest'] ?? true);
         $preloadServiceWorker = (bool) ($this->config['preload_serviceworker'] ?? false);
@@ -85,10 +96,15 @@ final readonly class EarlyHintsListener
 
         // Preload manifest if enabled
         if ($manifest->enabled && $preloadManifest) {
-            $manifestUrl = $this->basePathResolver->prefix('/' . trim($this->manifestPublicUrl, '/'));
+            $manifestUrl = ManifestLink::href(
+                $this->manifestPublicUrl,
+                $request->getLocale(),
+                $this->assetMapper,
+                $this->basePathResolver
+            );
             $links[] = (new Link(Link::REL_PRELOAD, $manifestUrl))
                 ->withAttribute('as', 'fetch')
-                ->withAttribute('crossorigin', 'anonymous');
+                ->withAttribute('crossorigin', ManifestLink::crossOrigin($manifest));
         }
 
         // Preload service worker if enabled
