@@ -2,11 +2,15 @@
 // then dispatches the given requests and prints what became of them as JSON.
 //
 // Usage: node run_without_workbox.mjs <worker.js> '<requests as JSON>' [--without-install]
-// Each request is {"name", "url", "mode", "destination", "online"}. With "--without-install", the requests are
-// dispatched to a worker that was never installed.
+// Each request is {"name", "url", "mode", "destination", "online"}, with an optional "method" ("GET" by default)
+// and an optional "preload": "response" when the navigation preload of the request gives a response, "error"
+// when it fails. With "--without-install", the requests are dispatched to a worker that was never installed.
+// The URLs the worker fetched while handling a request are listed in its "fetched".
 //
 // The stubs follow the specification where it matters here: "respondWith()" stops the propagation of the fetch
 // event, so the listeners registered after the one answering are not called, and calling it twice throws.
+// "preloadResponse" is a promise resolved with undefined when there is no navigation preload, resolved with the
+// preloaded response when there is one, and rejected with a TypeError when the preload fails.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -34,6 +38,7 @@ class Request {
   constructor(input, init = {}) {
     const from = typeof input === 'string' ? { url: input } : input;
     this.url = from.url;
+    this.method = init.method ?? from.method ?? 'GET';
     this.mode = init.mode ?? from.mode ?? 'cors';
     this.destination = init.destination ?? from.destination ?? '';
     this.cache = init.cache ?? from.cache ?? 'default';
@@ -136,12 +141,31 @@ const result = {
   requests: {},
 };
 
-for (const { name, url, mode, destination, online: isOnline } of JSON.parse(requestsJson)) {
+/**
+ * The "preloadResponse" of a fetch event. A failed preload is marked as handled, so that a listener never reading
+ * it does not end the run with an unhandled rejection: the listener still gets the rejection when it awaits it.
+ */
+function preloadResponse(url, preload) {
+  if (preload === 'response') {
+    return Promise.resolve(new Response(`preload ${url}`));
+  }
+  if (preload === 'error') {
+    const failed = Promise.reject(new TypeError('Navigation preload failed'));
+    failed.catch(() => {});
+
+    return failed;
+  }
+
+  return Promise.resolve(undefined);
+}
+
+for (const { name, url, mode, destination, online: isOnline, method = 'GET', preload } of JSON.parse(requestsJson)) {
   online = isOnline;
   reachedApplication = false;
   let response;
   const event = {
-    request: new Request(url, { mode, destination }),
+    request: new Request(url, { method, mode, destination }),
+    preloadResponse: preloadResponse(url, preload),
     respondWith(promise) {
       if (response !== undefined) {
         throw new DOMException('respondWith() was already called', 'InvalidStateError');
@@ -158,6 +182,7 @@ for (const { name, url, mode, destination, online: isOnline } of JSON.parse(requ
     body: answer?.body ?? null,
     type: answer?.type ?? null,
     reachedApplication,
+    fetched: network.splice(0).map((request) => request.url),
   };
 }
 
