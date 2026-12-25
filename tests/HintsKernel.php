@@ -23,7 +23,8 @@ use Symfony\Component\HttpKernel\Kernel;
  *
  * Each instance compiles its container in a directory of its own: a container cached by an earlier run would not see
  * a change made to the bundle since. The manifest builder denormalizes through a CountingDenormalizer, which tells how
- * many times the manifest was built.
+ * many times the manifest was built. The test may complete the "framework" configuration, with the enabled locales for
+ * instance.
  *
  * @internal
  */
@@ -33,10 +34,12 @@ final class HintsKernel extends Kernel implements CompilerPassInterface
 
     /**
      * @param array<string, mixed> $pwaConfig
+     * @param array<string, mixed> $frameworkConfig
      */
     public function __construct(
         string $name,
         private readonly array $pwaConfig,
+        private readonly array $frameworkConfig = [],
     ) {
         parent::__construct('test_hints_' . $name, false);
         $this->directory = sprintf('%s/pwa-bundle-hints-%s', sys_get_temp_dir(), bin2hex(random_bytes(8)));
@@ -68,7 +71,8 @@ final class HintsKernel extends Kernel implements CompilerPassInterface
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
         $pwaConfig = $this->pwaConfig;
-        $loader->load(static function (ContainerBuilder $container) use ($pwaConfig): void {
+        $frameworkConfig = $this->frameworkConfig;
+        $loader->load(static function (ContainerBuilder $container) use ($pwaConfig, $frameworkConfig): void {
             $container->register(DummyImageProcessor::class, DummyImageProcessor::class)
                 ->setAutowired(true)
                 ->setAutoconfigured(true);
@@ -98,6 +102,7 @@ final class HintsKernel extends Kernel implements CompilerPassInterface
                     'utf8' => true,
                     'resource' => '%kernel.project_dir%/tests/routes.php',
                 ],
+                ...$frameworkConfig,
             ]);
             $container->loadFromExtension('pwa', [
                 'image_processor' => DummyImageProcessor::class,

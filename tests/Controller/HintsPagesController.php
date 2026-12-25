@@ -9,7 +9,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Twig\Environment;
 
 /**
- * Two HTML pages: one written by hand, and one rendering the pwa() Twig function in its head.
+ * HTML pages: one written by hand, and two rendering the pwa() Twig function in their head, one of them under a route
+ * that carries the locale.
  *
  * @internal
  */
@@ -34,6 +35,19 @@ final readonly class HintsPagesController
 
     #[Route('/html-page-with-pwa', name: 'html_page_with_pwa')]
     public function pageWithPwa(): Response
+    {
+        return $this->renderPwa();
+    }
+
+    #[Route('/{_locale}/localized-page-with-pwa', name: 'localized_page_with_pwa', requirements: [
+        '_locale' => 'en|fr',
+    ])]
+    public function localizedPageWithPwa(): Response
+    {
+        return $this->renderPwa();
+    }
+
+    private function renderPwa(): Response
     {
         $html = $this->twig
             ->createTemplate('<!DOCTYPE html><html><head>{{ pwa() }}</head><body></body></html>')
