@@ -11,7 +11,9 @@ use function is_string;
 use SpomkyLabs\PwaBundle\CompilerPass\LoggerCompilerPass;
 use SpomkyLabs\PwaBundle\CompilerPass\PreloadUrlCompilerPass;
 use SpomkyLabs\PwaBundle\Dto\LocalizationStrategy;
+use SpomkyLabs\PwaBundle\EventListener\EarlyHintsListener;
 use SpomkyLabs\PwaBundle\EventListener\PwaDevServerListener;
+use SpomkyLabs\PwaBundle\EventListener\ResourceHintsListener;
 use SpomkyLabs\PwaBundle\ImageProcessor\GDImageProcessor;
 use SpomkyLabs\PwaBundle\ImageProcessor\ImageProcessorInterface;
 use SpomkyLabs\PwaBundle\ImageProcessor\ImagickImageProcessor;
@@ -161,6 +163,14 @@ final class SpomkyLabsPwaBundle extends AbstractBundle
 
         if (! in_array($builder->getParameter('kernel.environment'), ['dev', 'test'], true)) {
             $builder->removeDefinition(PwaDevServerListener::class);
+        }
+
+        // Disabled, the hints cost nothing: no listener is instantiated, and the manifest is not built.
+        if ($earlyHintsConfig['enabled'] !== true) {
+            $builder->removeDefinition(EarlyHintsListener::class);
+        }
+        if ($resourceHintsConfig['enabled'] !== true) {
+            $builder->removeDefinition(ResourceHintsListener::class);
         }
     }
 

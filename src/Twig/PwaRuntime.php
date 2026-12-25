@@ -18,6 +18,7 @@ use SpomkyLabs\PwaBundle\Service\Data;
 use SpomkyLabs\PwaBundle\Service\FaviconsBuilder;
 use SpomkyLabs\PwaBundle\Service\FaviconsCompiler;
 use SpomkyLabs\PwaBundle\Service\ManifestBuilder;
+use SpomkyLabs\PwaBundle\Service\RequestLinks;
 use SpomkyLabs\PwaBundle\Service\ResourceHintsBuilder;
 use SpomkyLabs\PwaBundle\Service\SpeculationRulesBuilder;
 use SpomkyLabs\PwaBundle\Service\StartupImagesCompiler;
@@ -25,7 +26,6 @@ use function sprintf;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\WebLink\GenericLinkProvider;
 
 final readonly class PwaRuntime
 {
@@ -359,16 +359,7 @@ SERVICE_WORKER;
             return;
         }
 
-        $linkProvider = $request->attributes->get('_links');
-        if (! $linkProvider instanceof GenericLinkProvider) {
-            $linkProvider = new GenericLinkProvider();
-        }
-
-        foreach ($links as $link) {
-            $linkProvider = $linkProvider->withLink($link);
-        }
-
-        $request->attributes->set('_links', $linkProvider);
+        RequestLinks::add($request, $links);
     }
 
     private function injectSpeculationRules(string $output, bool $injectSpeculationRules): string
