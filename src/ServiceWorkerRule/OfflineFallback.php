@@ -115,7 +115,9 @@ FONT_FALLBACK;
         } else {
             $section->comment(
                 'Workbox is disabled: the fallbacks are cached and served by plain listeners. The fetch listener only',
-                'answers the requests it has a fallback for, and leaves every other one to the listeners that follow.'
+                'answers the GET requests it has a fallback for, and leaves every other one to the listeners that follow.',
+                'The response of the navigation preload is used when there is one, else the request is fetched, and the',
+                'fallback is served when the network fails.'
             );
             $offlineFallbackScript = $this->plainScript(
                 $offlineFallback,
@@ -195,8 +197,20 @@ OFFLINE_FALLBACK_STRATEGY;
      * listener and served by a "fetch" listener. Everything is declared inside the listeners, so that nothing
      * collides with the service worker source of the application, appended after the rules.
      *
-     * The fetch listener only calls "respondWith()" for the requests it has a fallback for. "respondWith()" stops
-     * the propagation of the event: any other request reaches the fetch listeners of the application untouched.
+     * The fetch listener only calls "respondWith()" for the GET requests it has a fallback for. "respondWith()" stops
+     * the propagation of the event: any other request reaches the fetch listeners of the application untouched. A
+     * form submission is a navigation: it is left to the application and the browser, as with Workbox, whose default
+     * handler is registered for GET only.
+     *
+     * Navigation preload is a setting of the registration, and it stays on when the worker that turned it on is
+     * replaced. When it is on, the browser has already requested the navigation, and "event.preloadResponse" resolves
+     * with its response: that response is used, so that the navigation is not requested twice. Without navigation
+     * preload, the promise resolves with undefined and the request is fetched. A failed preload is a failed request to
+     * the network: the fallback is served, as with Workbox, which awaits the preload response the same way.
+     *
+     * @see https://w3c.github.io/ServiceWorker/#dom-fetchevent-preloadresponse
+     * @see https://w3c.github.io/ServiceWorker/#service-worker-registration-navigation-preload-enabled-flag
+     * @see https://w3c.github.io/ServiceWorker/#handle-fetch
      */
     private function plainScript(
         OfflineFallbackConfiguration $offlineFallback,
@@ -227,13 +241,22 @@ self.addEventListener('install', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method !== 'GET') {
+    return;
+  }
   const fallbacks = {$fallbacks};{$pageFallbacks}
   let fallback;
   {$fallback}
   if (!fallback) {
     return;
   }
-  event.respondWith(fetch(request).catch(async () => (await caches.match(fallback, { cacheName: {$cacheName} })) ?? Response.error()));
+  event.respondWith((async () => {
+    try {
+      return (await event.preloadResponse) ?? (await fetch(request));
+    } catch {
+      return (await caches.match(fallback, { cacheName: {$cacheName} })) ?? Response.error();
+    }
+  })());
 });
 
 OFFLINE_FALLBACK_LISTENERS;

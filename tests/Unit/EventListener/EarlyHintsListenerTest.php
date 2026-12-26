@@ -13,6 +13,8 @@ use SpomkyLabs\PwaBundle\Dto\WorkboxConfig;
 use SpomkyLabs\PwaBundle\EventListener\EarlyHintsListener;
 use SpomkyLabs\PwaBundle\Service\BasePathResolver;
 use SpomkyLabs\PwaBundle\Service\ManifestBuilder;
+use SpomkyLabs\PwaBundle\Tests\CountingDenormalizer;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -152,7 +154,7 @@ final class EarlyHintsListenerTest extends TestCase
         $manifestLink = reset($manifestLinks);
         static::assertContains(Link::REL_PRELOAD, $manifestLink->getRels());
         static::assertSame('fetch', $manifestLink->getAttributes()['as']);
-        static::assertSame('anonymous', $manifestLink->getAttributes()['crossorigin']);
+        static::assertSame('use-credentials', $manifestLink->getAttributes()['crossorigin']);
     }
 
     #[Test]
@@ -331,11 +333,202 @@ final class EarlyHintsListenerTest extends TestCase
         static::assertContains('/site.webmanifest', $hrefs);
     }
 
+    #[Test]
+    public function itDoesNotBuildTheManifestWhenDisabled(): void
+    {
+        // Given
+        $denormalizer = $this->createCountingDenormalizer(self::enabledManifest());
+        $listener = $this->createListenerWith($denormalizer, [
+            'enabled' => false,
+        ]);
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        static::assertSame(0, $denormalizer->count(Manifest::class));
+        static::assertNull($request->attributes->get('_links'));
+    }
+
+    #[Test]
+    public function itDoesNotBuildTheManifestForNonHtmlRequests(): void
+    {
+        // Given
+        $denormalizer = $this->createCountingDenormalizer(self::enabledManifest());
+        $listener = $this->createListenerWith($denormalizer, [
+            'enabled' => true,
+        ]);
+        $request = new Request();
+        $request->headers->set('Accept', 'application/json');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        static::assertSame(0, $denormalizer->count(Manifest::class));
+    }
+
+    #[Test]
+    public function itDoesNotBuildTheManifestForSubRequests(): void
+    {
+        // Given
+        $denormalizer = $this->createCountingDenormalizer(self::enabledManifest());
+        $listener = $this->createListenerWith($denormalizer, [
+            'enabled' => true,
+        ]);
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+
+        // When
+        $listener($this->createRequestEvent($request, HttpKernelInterface::SUB_REQUEST));
+
+        // Then
+        static::assertSame(0, $denormalizer->count(Manifest::class));
+    }
+
+    #[Test]
+    public function itDoesNotBuildTheManifestWhenNoHintIsAskedFor(): void
+    {
+        // Given
+        $denormalizer = $this->createCountingDenormalizer(self::enabledManifest());
+        $listener = $this->createListenerWith($denormalizer, [
+            'enabled' => true,
+            'preload_manifest' => false,
+            'preload_serviceworker' => false,
+            'preconnect_workbox_cdn' => false,
+        ]);
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        static::assertSame(0, $denormalizer->count(Manifest::class));
+        static::assertNull($request->attributes->get('_links'));
+    }
+
+    #[Test]
+    public function itBuildsTheManifestForAnHtmlMainRequest(): void
+    {
+        // Given
+        $denormalizer = $this->createCountingDenormalizer(self::enabledManifest());
+        $listener = $this->createListenerWith($denormalizer, [
+            'enabled' => true,
+        ]);
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        static::assertSame(1, $denormalizer->count(Manifest::class));
+        $linkProvider = $request->attributes->get('_links');
+        static::assertInstanceOf(GenericLinkProvider::class, $linkProvider);
+        static::assertSame(['/site.webmanifest'], array_map(
+            static fn (Link $link): string => $link->getHref(),
+            $linkProvider->getLinks()
+        ));
+    }
+
+    #[Test]
+    public function itDoesNotRepeatALinkAlreadyThere(): void
+    {
+        // Given
+        $listener = $this->createListener(self::enabledManifest(), [
+            'enabled' => true,
+        ]);
+        $sameLink = (new Link(Link::REL_PRELOAD, '/site.webmanifest'))
+            ->withAttribute('crossorigin', 'use-credentials')
+            ->withAttribute('as', 'fetch');
+        $otherLink = new Link(Link::REL_PRELOAD, '/site.webmanifest');
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+        $request->attributes->set('_links', new GenericLinkProvider([$sameLink, $otherLink]));
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        $linkProvider = $request->attributes->get('_links');
+        static::assertInstanceOf(GenericLinkProvider::class, $linkProvider);
+        static::assertSame([$sameLink, $otherLink], $linkProvider->getLinks());
+    }
+
+    #[Test]
+    public function itPreloadsTheManifestOfTheLocaleOfTheRequest(): void
+    {
+        // Given
+        $listener = $this->createListener(self::enabledManifest(), [
+            'enabled' => true,
+        ], '/site.{locale}.webmanifest');
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+        $request->setLocale('fr');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        static::assertSame(['/site.fr.webmanifest'], self::hrefsOf($request));
+    }
+
+    #[Test]
+    public function itPreloadsThePublicPathTheAssetMapperGivesToTheManifest(): void
+    {
+        // Given
+        $assetMapper = static::createStub(AssetMapperInterface::class);
+        $assetMapper->method('getPublicPath')
+            ->willReturnMap([['/site.webmanifest', '/assets/site-1a2b3c4d.webmanifest']]);
+        $listener = $this->createListener(self::enabledManifest(), [
+            'enabled' => true,
+        ], 'site.webmanifest', $assetMapper);
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        static::assertSame(['/assets/site-1a2b3c4d.webmanifest'], self::hrefsOf($request));
+    }
+
+    #[Test]
+    public function itPreloadsTheManifestAnonymouslyWhenTheManifestIsFetchedWithoutCredentials(): void
+    {
+        // Given
+        $manifest = self::enabledManifest();
+        $manifest->useCredentials = false;
+        $listener = $this->createListener($manifest, [
+            'enabled' => true,
+        ]);
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        $linkProvider = $request->attributes->get('_links');
+        static::assertInstanceOf(GenericLinkProvider::class, $linkProvider);
+        static::assertSame(['anonymous'], array_map(
+            static fn (Link $link): mixed => $link->getAttributes()['crossorigin'] ?? null,
+            $linkProvider->getLinks()
+        ));
+    }
+
     /**
      * @param array<string, mixed> $config
      */
-    private function createListener(Manifest $manifest, array $config): EarlyHintsListener
-    {
+    private function createListener(
+        Manifest $manifest,
+        array $config,
+        string $publicUrl = 'site.webmanifest',
+        null|AssetMapperInterface $assetMapper = null,
+    ): EarlyHintsListener {
         $denormalizer = $this->createMock(DenormalizerInterface::class);
         $denormalizer
             ->method('denormalize')
@@ -343,7 +536,48 @@ final class EarlyHintsListenerTest extends TestCase
 
         $manifestBuilder = new ManifestBuilder($denormalizer, []);
 
-        return new EarlyHintsListener($manifestBuilder, $config, 'site.webmanifest', new BasePathResolver());
+        return new EarlyHintsListener($manifestBuilder, $config, $publicUrl, new BasePathResolver(), $assetMapper);
+    }
+
+    /**
+     * @return array<string>
+     */
+    private static function hrefsOf(Request $request): array
+    {
+        $linkProvider = $request->attributes->get('_links');
+        static::assertInstanceOf(GenericLinkProvider::class, $linkProvider);
+
+        return array_map(static fn (Link $link): string => $link->getHref(), $linkProvider->getLinks());
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function createListenerWith(CountingDenormalizer $denormalizer, array $config): EarlyHintsListener
+    {
+        return new EarlyHintsListener(
+            new ManifestBuilder($denormalizer, []),
+            $config,
+            'site.webmanifest',
+            new BasePathResolver()
+        );
+    }
+
+    private function createCountingDenormalizer(Manifest $manifest): CountingDenormalizer
+    {
+        $denormalizer = static::createStub(DenormalizerInterface::class);
+        $denormalizer->method('denormalize')
+            ->willReturn($manifest);
+
+        return new CountingDenormalizer($denormalizer);
+    }
+
+    private static function enabledManifest(): Manifest
+    {
+        $manifest = new Manifest();
+        $manifest->enabled = true;
+
+        return $manifest;
     }
 
     private function createRequestEvent(

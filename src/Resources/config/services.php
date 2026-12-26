@@ -14,9 +14,11 @@ use SpomkyLabs\PwaBundle\Command\CreateScreenshotCommand;
 use SpomkyLabs\PwaBundle\Command\ListCacheStrategiesCommand;
 use SpomkyLabs\PwaBundle\CompilerPass\LoggerCompilerPass;
 use SpomkyLabs\PwaBundle\DataCollector\PwaCollector;
+use SpomkyLabs\PwaBundle\EventListener\EarlyHintsListener;
 use SpomkyLabs\PwaBundle\EventListener\FileCompileEventListener;
 use SpomkyLabs\PwaBundle\EventListener\ManifestScreenshotListener;
 use SpomkyLabs\PwaBundle\EventListener\PwaDevServerListener;
+use SpomkyLabs\PwaBundle\EventListener\ResourceHintsListener;
 use SpomkyLabs\PwaBundle\EventListener\ScreenshotListener;
 use SpomkyLabs\PwaBundle\ImageProcessor\GDImageProcessor;
 use SpomkyLabs\PwaBundle\ImageProcessor\ImagickImageProcessor;
@@ -85,6 +87,8 @@ return static function (ContainerConfigurator $configurator): void {
     $container->set(ManifestBuilder::class)
         ->args([
             '$config' => param('spomky_labs_pwa.manifest.config'),
+            '$cache' => service('spomky_labs_pwa.cache')
+                ->nullOnInvalid(),
         ])
     ;
     $container->set(ManifestCompiler::class);
@@ -104,6 +108,8 @@ return static function (ContainerConfigurator $configurator): void {
     $container->set(FaviconsBuilder::class)
         ->args([
             '$config' => param('spomky_labs_pwa.favicons.config'),
+            '$cache' => service('spomky_labs_pwa.cache')
+                ->nullOnInvalid(),
         ])
     ;
     $container->set(FaviconsCompiler::class);
@@ -146,6 +152,8 @@ return static function (ContainerConfigurator $configurator): void {
     $container->set(ServiceWorkerBuilder::class)
         ->args([
             '$config' => param('spomky_labs_pwa.sw.config'),
+            '$cache' => service('spomky_labs_pwa.cache')
+                ->nullOnInvalid(),
         ])
     ;
     $container->set(ServiceWorkerCompiler::class);
@@ -221,6 +229,9 @@ return static function (ContainerConfigurator $configurator): void {
                 ->nullOnInvalid(),
         ])
     ;
+    // Removed by the bundle extension when "early_hints" or "resource_hints" is disabled.
+    $container->set(EarlyHintsListener::class);
+    $container->set(ResourceHintsListener::class);
 
     $container->set(PwaExtension::class)
         ->tag('twig.extension')

@@ -10,9 +10,11 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use SpomkyLabs\PwaBundle\Dto\PreloadResource;
 use SpomkyLabs\PwaBundle\Dto\ResourceHints;
+use SpomkyLabs\PwaBundle\EventListener\EarlyHintsListener;
 use SpomkyLabs\PwaBundle\EventListener\ResourceHintsListener;
 use SpomkyLabs\PwaBundle\Service\BasePathResolver;
 use SpomkyLabs\PwaBundle\Service\ResourceHintsBuilder;
+use function sprintf;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Request;
@@ -258,24 +260,62 @@ final class ResourceHintsListenerTest extends TestCase
     }
 
     #[Test]
+    public function itDoesNotRepeatALinkAlreadyThere(): void
+    {
+        // Given
+        $hints = new ResourceHints();
+        $hints->enabled = true;
+        $hints->autoPreconnect = false;
+        $hints->preconnect = ['https://api.example.com'];
+
+        $listener = $this->createListener($hints, [
+            'enabled' => true,
+        ]);
+
+        $sameLink = (new Link(Link::REL_PRECONNECT, 'https://api.example.com'))
+            ->withAttribute('crossorigin', true);
+        $otherLink = (new Link(Link::REL_PRECONNECT, 'https://api.example.com'))
+            ->withAttribute('crossorigin', 'use-credentials');
+        $request = new Request();
+        $request->headers->set('Accept', 'text/html');
+        $request->attributes->set('_links', new GenericLinkProvider([$sameLink, $otherLink]));
+
+        // When
+        $listener($this->createRequestEvent($request));
+
+        // Then
+        $linkProvider = $request->attributes->get('_links');
+        static::assertInstanceOf(GenericLinkProvider::class, $linkProvider);
+        static::assertSame([$sameLink, $otherLink], $linkProvider->getLinks());
+    }
+
+    #[Test]
     public function itHasLowerPriorityThanEarlyHintsListener(): void
     {
-        // ResourceHintsListener should run after EarlyHintsListener (priority 100)
-        // so it has priority 99
-        $reflection = new ReflectionClass(ResourceHintsListener::class);
-        $attributes = $reflection->getAttributes();
+        // Given
+        $earlyHintsPriority = self::requestListenerPriority(EarlyHintsListener::class);
 
-        $listenerAttribute = null;
-        foreach ($attributes as $attribute) {
-            if ($attribute->getName() === AsEventListener::class) {
-                $listenerAttribute = $attribute;
-                break;
-            }
+        // When
+        $resourceHintsPriority = self::requestListenerPriority(ResourceHintsListener::class);
+
+        // Then
+        static::assertLessThan($earlyHintsPriority, $resourceHintsPriority);
+    }
+
+    /**
+     * @param class-string $listener
+     */
+    private static function requestListenerPriority(string $listener): int
+    {
+        foreach ((new ReflectionClass($listener))->getAttributes(AsEventListener::class) as $attribute) {
+            $priority = $attribute->newInstance()
+                ->priority;
+            static::assertIsInt($priority);
+
+            return $priority;
         }
 
-        static::assertNotNull($listenerAttribute);
-        $args = $listenerAttribute->getArguments();
-        static::assertSame(99, $args['priority']);
+        static::fail(sprintf('"%s" carries no AsEventListener attribute.', $listener));
     }
 
     /**

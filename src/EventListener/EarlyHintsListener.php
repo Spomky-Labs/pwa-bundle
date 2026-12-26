@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace SpomkyLabs\PwaBundle\EventListener;
 
-use SpomkyLabs\PwaBundle\Dto\Manifest;
 use SpomkyLabs\PwaBundle\Service\BasePathResolver;
 use SpomkyLabs\PwaBundle\Service\ManifestBuilder;
+use SpomkyLabs\PwaBundle\Service\ManifestLink;
+use SpomkyLabs\PwaBundle\Service\RequestLinks;
+use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\WebLink\GenericLinkProvider;
 use Symfony\Component\WebLink\Link;
 
 /**
@@ -20,25 +22,35 @@ use Symfony\Component\WebLink\Link;
  * these Link headers will be sent as 103 responses before the main response,
  * allowing browsers to start loading critical resources earlier.
  *
+ * The manifest is denormalized from the configuration, which is costly: it is
+ * built only for a main HTML request asking for a hint that needs it, never in
+ * the constructor. The bundle registers this listener only when early hints are
+ * enabled.
+ *
+ * The manifest is preloaded with the URL and the credentials mode of the link the
+ * pwa() Twig function renders (see ManifestLink), as a browser uses a preload only
+ * for the request it matches. Its "{locale}" placeholder is replaced with the
+ * locale of the request: the listener runs after the locale listener of
+ * HttpKernel (priority 16), which sets the locale of the route. The "Link" header
+ * is written on the response anyway, so running later costs nothing.
+ *
  * @see https://symfony.com/blog/new-in-symfony-6-3-early-hints
  */
-#[AsEventListener(event: 'kernel.request', priority: 100)]
+#[AsEventListener(event: 'kernel.request', priority: 14)]
 final readonly class EarlyHintsListener
 {
-    private Manifest $manifest;
-
     /**
      * @param array<string, mixed> $config
      */
     public function __construct(
-        ManifestBuilder $manifestBuilder,
+        private ManifestBuilder $manifestBuilder,
         #[Autowire(param: 'spomky_labs_pwa.early_hints.config')]
         private array $config,
         #[Autowire(param: 'spomky_labs_pwa.manifest.public_url')]
         private string $manifestPublicUrl,
         private BasePathResolver $basePathResolver,
+        private null|AssetMapperInterface $assetMapper = null,
     ) {
-        $this->manifest = $manifestBuilder->create();
     }
 
     public function __invoke(RequestEvent $event): void
@@ -59,44 +71,44 @@ final readonly class EarlyHintsListener
             return;
         }
 
-        $links = $this->collectLinks();
+        $links = $this->collectLinks($request);
         if ($links === []) {
             return;
         }
 
-        // Get existing link provider or create a new one
-        $linkProvider = $request->attributes->get('_links');
-        if (! $linkProvider instanceof GenericLinkProvider) {
-            $linkProvider = new GenericLinkProvider();
-        }
-
-        // Add PWA resource links
-        foreach ($links as $link) {
-            $linkProvider = $linkProvider->withLink($link);
-        }
-
-        $request->attributes->set('_links', $linkProvider);
+        RequestLinks::add($request, $links);
     }
 
     /**
      * @return array<Link>
      */
-    private function collectLinks(): array
+    private function collectLinks(Request $request): array
     {
+        $preloadManifest = (bool) ($this->config['preload_manifest'] ?? true);
+        $preloadServiceWorker = (bool) ($this->config['preload_serviceworker'] ?? false);
+        $preconnectCdn = (bool) ($this->config['preconnect_workbox_cdn'] ?? true);
+        if (! $preloadManifest && ! $preloadServiceWorker && ! $preconnectCdn) {
+            return [];
+        }
+
+        $manifest = $this->manifestBuilder->create();
         $links = [];
 
         // Preload manifest if enabled
-        $preloadManifest = (bool) ($this->config['preload_manifest'] ?? true);
-        if ($this->manifest->enabled && $preloadManifest) {
-            $manifestUrl = $this->basePathResolver->prefix('/' . trim($this->manifestPublicUrl, '/'));
+        if ($manifest->enabled && $preloadManifest) {
+            $manifestUrl = ManifestLink::href(
+                $this->manifestPublicUrl,
+                $request->getLocale(),
+                $this->assetMapper,
+                $this->basePathResolver
+            );
             $links[] = (new Link(Link::REL_PRELOAD, $manifestUrl))
                 ->withAttribute('as', 'fetch')
-                ->withAttribute('crossorigin', 'anonymous');
+                ->withAttribute('crossorigin', ManifestLink::crossOrigin($manifest));
         }
 
         // Preload service worker if enabled
-        $preloadServiceWorker = (bool) ($this->config['preload_serviceworker'] ?? false);
-        $serviceWorker = $this->manifest->serviceWorker;
+        $serviceWorker = $manifest->serviceWorker;
         if ($serviceWorker !== null && $serviceWorker->enabled && $preloadServiceWorker) {
             $swUrl = $this->basePathResolver->prefix('/' . trim($serviceWorker->dest, '/'));
             $links[] = (new Link(Link::REL_PRELOAD, $swUrl))
@@ -104,7 +116,6 @@ final readonly class EarlyHintsListener
         }
 
         // Preconnect to Workbox CDN if using CDN
-        $preconnectCdn = (bool) ($this->config['preconnect_workbox_cdn'] ?? true);
         if ($serviceWorker !== null
             && $serviceWorker->workbox->enabled
             && $serviceWorker->workbox->config->useCDN

@@ -26,7 +26,19 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class OfflineFallbackWithoutWorkboxTest extends KernelTestCase
 {
-    private const RESPOND_WITH = 'event.respondWith(fetch(request).catch(async () => (await caches.match(fallback, { cacheName: "offline" })) ?? Response.error()));';
+    private const ONLY_GET = "  const request = event.request;\n"
+        . "  if (request.method !== 'GET') {\n"
+        . "    return;\n"
+        . "  }\n";
+
+    private const RESPOND_WITH = "  event.respondWith((async () => {\n"
+        . "    try {\n"
+        . "      return (await event.preloadResponse) ?? (await fetch(request));\n"
+        . "    } catch {\n"
+        . '      return (await caches.match(fallback, { cacheName: "offline" })) ?? Response.error();'
+        . "\n"
+        . "    }\n"
+        . "  })());\n";
 
     #[Test]
     public function theFallbacksAreCachedByAnInstallListener(): void
@@ -62,7 +74,7 @@ final class OfflineFallbackWithoutWorkboxTest extends KernelTestCase
         // Then
         static::assertStringContainsString(
             "self.addEventListener('fetch', (event) => {\n"
-            . "  const request = event.request;\n"
+            . self::ONLY_GET
             . '  const fallbacks = {"pageFallback":"/offline.html","imageFallback":"/images/offline.svg","fontFallback":"/fonts/offline.woff2"};'
             . "\n"
             . '  const pageFallbacks = [{"page":"/fr/offline","match":"^https?://[^/]+/fr(/|$)"},{"page":"/de/offline","match":"^https?://[^/]+/de(/|$)"}];'
@@ -78,10 +90,61 @@ final class OfflineFallbackWithoutWorkboxTest extends KernelTestCase
             . "  if (!fallback) {\n"
             . "    return;\n"
             . "  }\n"
-            . '  ' . self::RESPOND_WITH . "\n"
+            . self::RESPOND_WITH
             . "});\n",
             $script
         );
+    }
+
+    /**
+     * The fetch listener returns before anything else for a request that is not a GET, whatever the fallbacks:
+     * with Workbox, the default handler is registered for GET, and a form submission is never answered by the
+     * offline page.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/545
+     */
+    #[Test]
+    #[DataProvider('debugModes')]
+    public function onlyGetRequestsAreAnswered(bool $debug): void
+    {
+        // Given
+        $rule = $this->rule();
+        $offlineFallback = $this->offlineFallback();
+
+        // When
+        $all = $rule->process($debug);
+        $offlineFallback->pageFallback = null;
+        $offlineFallback->pages = [];
+        $withoutPage = $rule->process($debug);
+
+        // Then
+        foreach ([$all, $withoutPage] as $script) {
+            static::assertStringContainsString("self.addEventListener('fetch', (event) => {\n" . self::ONLY_GET, $script);
+            static::assertSame(1, substr_count($script, 'request.method'));
+        }
+    }
+
+    /**
+     * The response of the navigation preload is used when there is one: with navigation preload enabled on the
+     * registration, the browser has already requested the navigation. Without it, "preloadResponse" is resolved
+     * with undefined and the request is fetched. When either fails, the fallback is served.
+     *
+     * @see https://github.com/Spomky-Labs/pwa-bundle/issues/546
+     */
+    #[Test]
+    #[DataProvider('debugModes')]
+    public function theNavigationPreloadResponseIsUsedBeforeTheNetwork(bool $debug): void
+    {
+        // Given
+        $rule = $this->rule();
+
+        // When
+        $script = $rule->process($debug);
+
+        // Then
+        static::assertStringContainsString("  }\n" . self::RESPOND_WITH . "});\n", $script);
+        static::assertSame(1, substr_count($script, 'event.preloadResponse'));
+        static::assertSame(1, substr_count($script, 'fetch(request)'));
     }
 
     #[Test]
@@ -140,6 +203,7 @@ final class OfflineFallbackWithoutWorkboxTest extends KernelTestCase
         static::assertStringNotContainsString('navigate', $script);
         static::assertStringNotContainsString('pageFallback', $script);
         static::assertStringContainsString("  if (request.destination === 'image') {\n", $script);
+        static::assertStringContainsString(self::ONLY_GET, $script);
         static::assertStringContainsString(self::RESPOND_WITH, $script);
     }
 
